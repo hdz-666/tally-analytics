@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Card, Row, Col, DatePicker, Select, Space, Table, TreeSelect, Typography, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import dayjs from "dayjs";
 import type { Dayjs } from "dayjs";
+import { currentFiscalYear, rangePresets } from "@/lib/fiscalYear";
+import { inr, inrAxis } from "@/lib/format";
 import ReactECharts from "echarts-for-react";
 import { MapContainer, TileLayer, CircleMarker, Tooltip as LeafletTooltip, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
@@ -23,10 +24,7 @@ import type {
 } from "@/models/salesArea";
 import type { AreaSalesFilters } from "@/services/salesAreaApi";
 
-const fmt = (v: number) =>
-  v >= 1e5
-    ? `₹${(v / 1e5).toFixed(1)}L`
-    : `₹${new Intl.NumberFormat("en-IN").format(v)}`;
+const fmt = inr;
 
 const qtyFmt = (v: number) => new Intl.NumberFormat("en-IN").format(v);
 
@@ -206,10 +204,7 @@ function AreaPincodesTable({ area, dateParams }: { area: string; dateParams: Fil
 }
 
 export default function AreaSales() {
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>([
-    dayjs().subtract(23, "month").startOf("month"),
-    dayjs().endOf("month"),
-  ]);
+  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(currentFiscalYear);
   const [selectedItem, setSelectedItem] = useState<string | undefined>();
   const [selectedGroup, setSelectedGroup] = useState<string | undefined>();
   const [selectedPincode, setSelectedPincode] = useState<string | undefined>();
@@ -392,7 +387,7 @@ export default function AreaSales() {
       yAxis: {
         type: "value",
         axisLabel: {
-          formatter: (v: number) => (v >= 1e5 ? `${(v / 1e5).toFixed(0)}L` : String(v)),
+          formatter: inrAxis,
         },
       },
       series: [
@@ -487,6 +482,7 @@ export default function AreaSales() {
       />
       <DatePicker.RangePicker
         picker="month"
+        presets={rangePresets()}
         value={dateRange}
         onChange={(dates) => {
           if (dates && dates[0] && dates[1]) setDateRange([dates[0], dates[1]]);

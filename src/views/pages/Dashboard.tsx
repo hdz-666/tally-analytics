@@ -4,6 +4,7 @@ import { useTopMovers } from "@/viewmodels/useSales";
 import { useReorderAlerts } from "@/viewmodels/useForecast";
 import { useSalesByGroup } from "@/viewmodels/useSales";
 import SalesTrendChart from "@/views/components/charts/SalesTrendChart";
+import { units } from "@/lib/format";
 
 export default function Dashboard() {
   const { data: summary } = useStockSummary();
@@ -97,9 +98,9 @@ export default function Dashboard() {
                 columns={[
                   { title: "Item", dataIndex: "item" },
                   { title: "Group", dataIndex: "stock_group" },
-                  { title: "Current Stock", dataIndex: "current_stock", align: "right" },
-                  { title: "Reorder Point", dataIndex: "reorder_point", align: "right" },
-                  { title: "Order Qty", dataIndex: "reorder_qty", align: "right" },
+                  { title: "Current Stock", dataIndex: "current_stock", align: "right", render: units },
+                  { title: "Reorder Point", dataIndex: "reorder_point", align: "right", render: units },
+                  { title: "Order Qty", dataIndex: "reorder_qty", align: "right", render: units },
                 ]}
               />
             </Card>

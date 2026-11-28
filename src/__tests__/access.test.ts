@@ -18,7 +18,7 @@ describe("access", () => {
   });
 
   it("keeps admin-only pages from other roles", () => {
-    for (const path of ["/users", "/ledger", "/forecast", "/purchases"]) {
+    for (const path of ["/users", "/ledger", "/forecast", "/purchases", "/gross-profit"]) {
       expect(canAccess("admin", path)).toBe(true);
       expect(canAccess("executive", path)).toBe(false);
       expect(canAccess("accountant", path)).toBe(false);
