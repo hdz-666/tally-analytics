@@ -1,47 +1,30 @@
 import { useState, useMemo } from "react";
-import { Card, Row, Col, DatePicker, Space, TreeSelect, Statistic, Tooltip } from "antd";
-import { ArrowUpOutlined, ArrowDownOutlined } from "@ant-design/icons";
+import { Button, Card, Row, Col, DatePicker, Space, TreeSelect, Statistic, Tooltip } from "antd";
+import { ArrowUpOutlined, ArrowDownOutlined, UnorderedListOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router";
 import dayjs from "dayjs";
 import type { Dayjs } from "dayjs";
 import ReactECharts from "echarts-for-react";
 import { useSalesByGroup, useMonthlySales } from "@/viewmodels/useSales";
+import { currentFiscalYear, rangePresets } from "@/lib/fiscalYear";
+import { inr, inrAxis } from "@/lib/format";
 import { useStockGroups } from "@/viewmodels/useStock";
-import type { StockGroup } from "@/models/stock";
+import { getDescendantGroups } from "@/lib/stockGroups";
 import SalesTrendChart from "@/views/components/charts/SalesTrendChart";
 
-const fmt = (v: number) =>
-  v >= 1e5
-    ? `₹${(v / 1e5).toFixed(1)}L`
-    : `₹${new Intl.NumberFormat("en-IN").format(v)}`;
-
-function getDescendantGroups(groups: StockGroup[], root: string): Set<string> {
-  const set = new Set<string>([root]);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const g of groups) {
-      if (g.parent && set.has(g.parent) && !set.has(g.name)) {
-        set.add(g.name);
-        grew = true;
-      }
-    }
-  }
-  return set;
-}
+const fmt = inr;
 
 export default function Sales() {
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>([
-    dayjs().subtract(23, "month").startOf("month"),
-    dayjs().endOf("month"),
-  ]);
+  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(currentFiscalYear);
   const [selectedGroup, setSelectedGroup] = useState<string | undefined>();
+  const navigate = useNavigate();
 
   const { data: groups = [] } = useStockGroups();
 
   const dateParams = useMemo(() => {
     if (!dateRange) return undefined;
     return {
-      from_date: dateRange[0].format("YYYY-MM-DD"),
+      from_date: dateRange[0].startOf("month").format("YYYY-MM-DD"),
       to_date: dateRange[1].endOf("month").format("YYYY-MM-DD"),
     };
   }, [dateRange]);
@@ -129,11 +112,9 @@ export default function Sales() {
 
   const topTrendItems = useMemo(() => top30.map((r) => r.item), [top30]);
 
+  // Keyed "YYYY-MM" so they sort as text; labels are formatted for display.
   const trendMonths = useMemo(
-    () =>
-      [...new Set(filteredMonthly.map((d) => dayjs(d.month).format("MMM YY")))].sort(
-        (a, b) => dayjs(a, "MMM YY").valueOf() - dayjs(b, "MMM YY").valueOf()
-      ),
+    () => [...new Set(filteredMonthly.map((d) => dayjs(d.month).format("YYYY-MM")))].sort(),
     [filteredMonthly]
   );
 
@@ -149,11 +130,15 @@ export default function Sales() {
       },
       legend: { type: "scroll", bottom: 30 },
       grid: { left: 70, right: 20, top: 20, bottom: 80 },
-      xAxis: { type: "category", data: trendMonths, axisLabel: { rotate: 45 } },
+      xAxis: {
+        type: "category",
+        data: trendMonths.map((m) => dayjs(m).format("MMM YY")),
+        axisLabel: { rotate: 45 },
+      },
       yAxis: {
         type: "value",
         axisLabel: {
-          formatter: (v: number) => (v >= 1e5 ? `${(v / 1e5).toFixed(0)}L` : String(v)),
+          formatter: inrAxis,
         },
       },
       dataZoom: [
@@ -166,7 +151,7 @@ export default function Sales() {
         smooth: true,
         data: trendMonths.map((m) => {
           const row = filteredMonthly.find(
-            (d) => d.item === item && dayjs(d.month).format("MMM YY") === m
+            (d) => d.item === item && dayjs(d.month).format("YYYY-MM") === m
           );
           return row ? row.sold_amount : 0;
         }),
@@ -191,7 +176,7 @@ export default function Sales() {
       yAxis: {
         type: "value",
         axisLabel: {
-          formatter: (v: number) => (v >= 1e5 ? `${(v / 1e5).toFixed(0)}L` : String(v)),
+          formatter: inrAxis,
         },
       },
       dataZoom: [
@@ -237,6 +222,7 @@ export default function Sales() {
       />
       <DatePicker.RangePicker
         picker="month"
+        presets={rangePresets()}
         value={dateRange}
         onChange={(dates) => {
           if (dates && dates[0] && dates[1]) setDateRange([dates[0], dates[1]]);
@@ -249,11 +235,18 @@ export default function Sales() {
 
   return (
     <div style={{ padding: 24 }}>
+      <Row justify="end" style={{ marginBottom: 16 }}>
+        <Button icon={<UnorderedListOutlined />} onClick={() => navigate("/sales/ledgers")}>
+          Sales by Ledger
+        </Button>
+      </Row>
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title={selectedGroup ? `Total Sales — ${selectedGroup}` : "Total Sales"}
+              title={
+                selectedGroup ? `Total Sales — ${selectedGroup}` : "Total Sales"
+              }
               value={fmt(kpis.totalAmount)}
             />
           </Card>

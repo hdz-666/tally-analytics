@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { salesApi } from "@/services/salesApi";
+import type { LedgerFilters } from "@/models/sales";
 
 export const useMonthlySales = (
-  params?: { item?: string; from_date?: string; to_date?: string },
+  params?: { item?: string; from_date?: string; to_date?: string; party?: string },
   enabled = true,
 ) =>
   useQuery({
@@ -11,7 +12,9 @@ export const useMonthlySales = (
     enabled,
   });
 
-export const useSalesByGroup = (params?: { from_date?: string; to_date?: string }) =>
+export const useSalesByGroup = (
+  params?: { from_date?: string; to_date?: string; party?: string },
+) =>
   useQuery({
     queryKey: ["sales", "by-group", params],
     queryFn: () => salesApi.getSalesByGroup(params),
@@ -24,4 +27,19 @@ export const useTopMovers = (
   useQuery({
     queryKey: ["sales", "top-movers", limit, params],
     queryFn: () => salesApi.getTopMovers(limit, params),
+  });
+
+/** Sales per ledger (party), for the Sales by Ledger page. */
+export const useLedgerSales = (params?: LedgerFilters) =>
+  useQuery({
+    queryKey: ["sales", "ledgers", params],
+    queryFn: () => salesApi.getLedgerSales(params),
+  });
+
+/** One ledger's invoice lines; idle until a ledger is chosen. */
+export const useLedgerInvoices = (party: string | null, params?: LedgerFilters) =>
+  useQuery({
+    queryKey: ["sales", "ledger-invoices", party, params],
+    queryFn: () => salesApi.getLedgerInvoices(party!, params),
+    enabled: !!party,
   });
