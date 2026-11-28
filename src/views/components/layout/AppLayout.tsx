@@ -12,23 +12,29 @@ import {
   BarChartOutlined,
   BankOutlined,
   EnvironmentOutlined,
+  TeamOutlined,
+  BookOutlined,
 } from "@ant-design/icons";
 import { useAuth } from "@/context/AuthContext";
+import { canAccess } from "@/lib/access";
 
 const menuItems = [
   { path: "/", name: "Dashboard", icon: <DashboardOutlined /> },
   { path: "/inventory", name: "Inventory", icon: <StockOutlined /> },
   { path: "/sales", name: "Sales", icon: <LineChartOutlined /> },
   { path: "/area-sales", name: "Area Sales", icon: <EnvironmentOutlined /> },
+  { path: "/order-book", name: "Folder Order Book", icon: <BookOutlined /> },
   { path: "/purchases", name: "Purchases", icon: <ShoppingCartOutlined /> },
   { path: "/forecast", name: "Forecast", icon: <RiseOutlined /> },
   { path: "/ledger", name: "Ledger & P&L", icon: <BankOutlined /> },
+  { path: "/users", name: "Users", icon: <TeamOutlined /> },
 ];
 
 export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, signOut } = useAuth();
+  const { user, role, signOut } = useAuth();
+  const visibleItems = menuItems.filter((item) => canAccess(role, item.path));
 
   const handleSignOut = async () => {
     await signOut();
@@ -40,7 +46,7 @@ export default function AppLayout() {
       title="Tally Analytics"
       logo={<BarChartOutlined />}
       layout="side"
-      route={{ routes: menuItems }}
+      route={{ routes: visibleItems }}
       location={location}
       menuItemRender={(item, dom) => (
         <span onClick={() => item.path && navigate(item.path)}>{dom}</span>
