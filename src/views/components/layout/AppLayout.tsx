@@ -13,6 +13,7 @@ import {
   BankOutlined,
   EnvironmentOutlined,
   TeamOutlined,
+  BookOutlined,
 } from "@ant-design/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canAccess } from "@/lib/access";
@@ -22,6 +23,7 @@ const menuItems = [
   { path: "/inventory", name: "Inventory", icon: <StockOutlined /> },
   { path: "/sales", name: "Sales", icon: <LineChartOutlined /> },
   { path: "/area-sales", name: "Area Sales", icon: <EnvironmentOutlined /> },
+  { path: "/order-book", name: "Folder Order Book", icon: <BookOutlined /> },
   { path: "/purchases", name: "Purchases", icon: <ShoppingCartOutlined /> },
   { path: "/forecast", name: "Forecast", icon: <RiseOutlined /> },
   { path: "/ledger", name: "Ledger & P&L", icon: <BankOutlined /> },

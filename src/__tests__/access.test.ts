@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canAccess, homePath } from "@/lib/access";
+import { canAccess, canAddFolder, canModifyFolder, homePath } from "@/lib/access";
 
 describe("access", () => {
   it("denies everything without a role", () => {
@@ -21,7 +21,23 @@ describe("access", () => {
     for (const path of ["/users", "/ledger", "/forecast", "/purchases"]) {
       expect(canAccess("admin", path)).toBe(true);
       expect(canAccess("executive", path)).toBe(false);
+      expect(canAccess("accountant", path)).toBe(false);
       expect(canAccess("company_exec", path)).toBe(false);
     }
+  });
+
+  it("lets every role open the order book", () => {
+    for (const role of ["admin", "executive", "accountant", "company_exec"] as const) {
+      expect(canAccess(role, "/order-book")).toBe(true);
+    }
+  });
+
+  it("limits folder actions: admins add, admins and accountants modify", () => {
+    expect(canAddFolder("admin")).toBe(true);
+    expect(canAddFolder("accountant")).toBe(false);
+    expect(canModifyFolder("admin")).toBe(true);
+    expect(canModifyFolder("accountant")).toBe(true);
+    expect(canModifyFolder("executive")).toBe(false);
+    expect(canModifyFolder("company_exec")).toBe(false);
   });
 });

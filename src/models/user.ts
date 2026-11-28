@@ -1,8 +1,9 @@
-export type Role = "admin" | "executive" | "company_exec";
+export type Role = "admin" | "executive" | "accountant" | "company_exec";
 
 export const ROLE_LABELS: Record<Role, string> = {
   admin: "Admin",
   executive: "Executive",
+  accountant: "Accountant",
   company_exec: "Company Exec",
 };
 

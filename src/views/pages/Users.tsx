@@ -32,14 +32,16 @@ const { Text } = Typography;
 const ROLE_COLORS: Record<Role, string> = {
   admin: "red",
   executive: "blue",
+  accountant: "purple",
   company_exec: "green",
 };
 
 const ROLE_HELP: Record<Role, string> = {
   admin: "Sees and controls everything, including this page.",
-  executive: "Dashboard, Inventory, Sales and Area Sales.",
+  executive: "Dashboard, Inventory, Sales, Area Sales and Folder Order Book (orders).",
+  accountant: "Same as Executive, plus modifying folders in the Folder Order Book.",
   company_exec:
-    "Sales and Area Sales for the chosen categories only (and every group under them). No rates or stock value.",
+    "Sales, Area Sales and Folder Order Book for the chosen categories only (and every group under them). No rates or stock value.",
 };
 
 const roleOptions = (Object.keys(ROLE_LABELS) as Role[]).map((r) => ({

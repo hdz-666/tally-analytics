@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import * as echarts from "echarts";
 import SalesTrendChart from "@/views/components/charts/SalesTrendChart";
 import ForecastChart from "@/views/components/charts/ForecastChart";
+import FolderBoxChart, { BOX_COLOR, FOLDER_COLOR } from "@/views/components/charts/FolderBoxChart";
 
 // Capture the option each chart builds, then render it with the real echarts
 // (SVG server-side renderer — jsdom has no canvas) to catch options that the
@@ -107,5 +108,49 @@ describe("ForecastChart", () => {
     const svg = renderSvg(lastOption());
     expect(svg).toContain("Widget");
     expect(svg).toContain("Forecast");
+  });
+});
+
+describe("FolderBoxChart", () => {
+  beforeEach(() => {
+    captured.length = 0;
+  });
+
+  const props = {
+    categories: ["ZURICH SEASON 8", "VINTEX BOX"],
+    folders: [178, 0],
+    boxes: [0, 171],
+  };
+
+  it("stacks folders and boxes in fixed colors with a legend", () => {
+    render(<FolderBoxChart {...props} />);
+    const option = lastOption();
+    expect(option.series.map((s: any) => [s.name, s.stack, s.color])).toEqual([
+      ["Folders", "units", FOLDER_COLOR],
+      ["Boxes", "units", BOX_COLOR],
+    ]);
+    expect(option.legend).toBeTruthy();
+    expect(option.yAxis.data).toEqual(props.categories);
+  });
+
+  it("rounds only the segment that ends each bar", () => {
+    render(<FolderBoxChart {...props} />);
+    const [folders, boxes] = lastOption().series;
+    // ZURICH has no boxes, so its folder segment is the outer end
+    expect(folders.data[0].itemStyle.borderRadius).toEqual([0, 4, 4, 0]);
+    expect(folders.data[1].itemStyle.borderRadius).toBe(0);
+    expect(boxes.data[1].itemStyle.borderRadius).toEqual([0, 4, 4, 0]);
+  });
+
+  it("puts categories on the x-axis when vertical", () => {
+    render(<FolderBoxChart {...props} horizontal={false} />);
+    expect(lastOption().xAxis.data).toEqual(props.categories);
+  });
+
+  it("renders with the installed echarts", () => {
+    render(<FolderBoxChart {...props} />);
+    const svg = renderSvg(lastOption());
+    expect(svg).toContain("ZURICH SEASON 8");
+    expect(svg).toContain("Folders");
   });
 });

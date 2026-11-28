@@ -13,6 +13,7 @@ import Forecast from "@/views/pages/Forecast";
 import Profile from "@/views/pages/Profile";
 import Ledger from "@/views/pages/Ledger";
 import Users from "@/views/pages/Users";
+import OrderBook from "@/views/pages/OrderBook";
 import Login from "@/views/pages/Login";
 
 const queryClient = new QueryClient({
@@ -26,6 +27,7 @@ const pages: { path: string; element: React.ReactNode }[] = [
   { path: "/inventory", element: <Inventory /> },
   { path: "/sales", element: <Sales /> },
   { path: "/area-sales", element: <AreaSales /> },
+  { path: "/order-book", element: <OrderBook /> },
   { path: "/forecast", element: <Forecast /> },
   { path: "/ledger", element: <Ledger /> },
   { path: "/users", element: <Users /> },
