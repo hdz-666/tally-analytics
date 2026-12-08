@@ -21,8 +21,9 @@ import {
   InfoCircleOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
-import dayjs from "dayjs";
 import type { Dayjs } from "dayjs";
+import { currentFiscalYear, rangePresets } from "@/lib/fiscalYear";
+import { inr, inrAxis } from "@/lib/format";
 import ReactECharts from "echarts-for-react";
 import type { TableProps } from "antd";
 import { useLedgerHealth, useAgingSummary, usePnlMonthly, useRefreshLedger } from "@/viewmodels/useLedger";
@@ -33,11 +34,7 @@ const { Text } = Typography;
 const fmt = (v: number) =>
   new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(v);
 
-const fmtCr = (v: number) => {
-  if (v >= 1e7) return `₹${(v / 1e7).toFixed(2)} Cr`;
-  if (v >= 1e5) return `₹${(v / 1e5).toFixed(2)} L`;
-  return `₹${fmt(v)}`;
-};
+const fmtCr = inr;
 
 const ragColor: Record<string, string> = {
   green: "success",
@@ -518,10 +515,7 @@ function LedgerHealthTab() {
 function PnlTab() {
   const { data: rows = [], isLoading } = usePnlMonthly();
 
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>([
-    dayjs().subtract(23, "month").startOf("month"),
-    dayjs().endOf("month"),
-  ]);
+  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(currentFiscalYear);
 
   const filteredRows = useMemo(() => {
     if (!dateRange) return rows;
@@ -555,8 +549,7 @@ function PnlTab() {
     yAxis: {
       type: "value",
       axisLabel: {
-        formatter: (v: number) =>
-          v >= 1e5 ? `${(v / 1e5).toFixed(0)}L` : String(v),
+        formatter: inrAxis,
       },
     },
     dataZoom: [
@@ -714,10 +707,10 @@ function PnlTab() {
             <span style={{ color: "#73d13d" }}>■</span> <strong>Gross Profit</strong> — Revenue − COGS
           </Text>
           <Text type="secondary" style={{ fontSize: 12 }}>
-            <span style={{ color: "#9254de" }}>—</span> <strong>Net Profit</strong> — After transport, labor, and loan costs
+            <span style={{ color: "#9254de" }}>—</span> <strong>Net Profit</strong> — After overheads and loan interest
           </Text>
           <Text type="secondary" style={{ fontSize: 12 }}>
-            <InfoCircleOutlined /> Add fixed costs &amp; loans via Supabase → tallypnl.manual_costs / loan_config
+            <InfoCircleOutlined /> Set overheads &amp; loans on the Gross Profit page → Settings
           </Text>
         </Space>
       </Card>
@@ -725,6 +718,7 @@ function PnlTab() {
       <Row justify="end" style={{ marginBottom: 8 }}>
         <DatePicker.RangePicker
           picker="month"
+          presets={rangePresets()}
           value={dateRange}
           onChange={(dates) => {
             if (dates && dates[0] && dates[1]) {

@@ -37,6 +37,7 @@ vi.mock("@/views/pages/Ledger", () => stub("Ledger"));
 vi.mock("@/views/pages/Profile", () => stub("Profile"));
 vi.mock("@/views/pages/Users", () => stub("Users"));
 vi.mock("@/views/pages/OrderBook", () => stub("OrderBook"));
+vi.mock("@/views/pages/SalesByLedger", () => stub("SalesByLedger"));
 vi.mock("@/views/pages/Login", () => stub("Login"));
 
 import App from "@/App";
@@ -76,6 +77,7 @@ describe("App routing", () => {
     ["/", "Dashboard"],
     ["/inventory", "Inventory"],
     ["/sales", "Sales"],
+    ["/sales/ledgers", "SalesByLedger"],
     ["/area-sales", "AreaSales"],
     ["/order-book", "OrderBook"],
     ["/forecast", "Forecast"],
@@ -92,7 +94,7 @@ describe("App routing", () => {
   it.each([
     ["executive", ["/", "/inventory", "/sales", "/area-sales", "/order-book", "/profile"]],
     ["accountant", ["/", "/inventory", "/sales", "/area-sales", "/order-book", "/profile"]],
-    ["company_exec", ["/sales", "/area-sales", "/order-book", "/profile"]],
+    ["company_exec", ["/sales", "/sales/ledgers", "/area-sales", "/order-book", "/profile"]],
   ])("lets a %s open only their pages", async (role, allowed) => {
     signInAs(role);
     for (const path of allowed) {
