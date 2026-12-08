@@ -1,4 +1,4 @@
-# Tally Analytics — Frontend
+# PE Dashboard — Frontend
 
 React dashboard for Tally data: inventory, sales, area-wise sales map, ledger/P&L and stock forecasts. It talks to the [tally-analytics-backend](https://github.com/hdz-666/tally-analytics-backend) API and uses Supabase for login.
 

@@ -1,8 +1,41 @@
-import { Button, Card, Descriptions, Typography, Divider, Avatar } from "antd";
-import { LogoutOutlined, UserOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Descriptions, Typography, Divider, Avatar } from "antd";
+import { DownloadOutlined, LogoutOutlined, MobileOutlined, UserOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import { useAuth } from "@/context/AuthContext";
 import { ROLE_LABELS } from "@/models/user";
+import { isIOS, isStandalone, useInstallPrompt } from "@/lib/pwa";
+
+/** Add-to-home-screen help: a button where the browser supports it
+ * (Android Chrome/Edge), step-by-step text for iPhone Safari. */
+function InstallApp() {
+  const { canPrompt, install } = useInstallPrompt();
+  if (isStandalone()) {
+    return <Alert type="success" showIcon message="You're using the installed app." />;
+  }
+  if (canPrompt) {
+    return (
+      <Button type="primary" icon={<DownloadOutlined />} size="large" onClick={install}>
+        Install app on this device
+      </Button>
+    );
+  }
+  return (
+    <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+      {isIOS() ? (
+        <>
+          <b>iPhone / iPad:</b> open this site in Safari, tap the <b>Share</b> button, then{" "}
+          <b>Add to Home Screen</b>.
+        </>
+      ) : (
+        <>
+          <b>Android:</b> open the browser menu (⋮) and tap <b>Install app</b> or <b>Add to Home screen</b>.
+          <br />
+          <b>iPhone:</b> in Safari, tap <b>Share</b> → <b>Add to Home Screen</b>.
+        </>
+      )}
+    </Typography.Paragraph>
+  );
+}
 
 export default function Profile() {
   const { user, me, signOut } = useAuth();
@@ -22,7 +55,7 @@ export default function Profile() {
     : "—";
 
   return (
-    <div style={{ padding: 24, maxWidth: 600 }}>
+    <div className="page" style={{ maxWidth: 600 }}>
       <Card>
         <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 24 }}>
           <Avatar size={64} icon={<UserOutlined />} />
@@ -51,6 +84,11 @@ export default function Profile() {
           <Descriptions.Item label="Account Created">{createdAt}</Descriptions.Item>
           <Descriptions.Item label="Last Sign In">{lastSignIn}</Descriptions.Item>
         </Descriptions>
+
+        <Divider orientation="left" plain>
+          <MobileOutlined /> Phone app
+        </Divider>
+        <InstallApp />
 
         <Divider />
 

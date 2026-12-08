@@ -494,7 +494,7 @@ export default function AreaSales() {
   );
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="page">
       <Row gutter={[16, 16]}>
         <Col span={24}>
           <Card title="Sales by Area" extra={filters}>

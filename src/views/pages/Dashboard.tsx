@@ -4,7 +4,7 @@ import { useTopMovers } from "@/viewmodels/useSales";
 import { useReorderAlerts } from "@/viewmodels/useForecast";
 import { useSalesByGroup } from "@/viewmodels/useSales";
 import SalesTrendChart from "@/views/components/charts/SalesTrendChart";
-import { units } from "@/lib/format";
+import { inr, units } from "@/lib/format";
 
 export default function Dashboard() {
   const { data: summary } = useStockSummary();
@@ -15,24 +15,19 @@ export default function Dashboard() {
   const reorderCount = alerts.filter((a) => a.needs_reorder).length;
 
   return (
-    <div style={{ padding: 24 }}>
-      <Row gutter={16} style={{ marginBottom: 24 }}>
-        <Col span={6}>
+    <div className="page">
+      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+        <Col xs={12} md={6}>
           <Card>
             <Statistic title="Total Items" value={summary?.total_items ?? "—"} />
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card>
-            <Statistic
-              title="Stock Value"
-              value={summary?.total_value ?? 0}
-              prefix="₹"
-              precision={0}
-            />
+            <Statistic title="Stock Value" value={summary ? inr(summary.total_value) : "—"} />
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card>
             <Statistic
               title="Low Stock"
@@ -41,7 +36,7 @@ export default function Dashboard() {
             />
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card>
             <Statistic
               title="Reorder Needed"
@@ -52,13 +47,13 @@ export default function Dashboard() {
         </Col>
       </Row>
 
-      <Row gutter={16}>
-        <Col span={14}>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={14}>
           <Card title="Sales by Group (Monthly)">
             <SalesTrendChart data={groupSales} />
           </Card>
         </Col>
-        <Col span={10}>
+        <Col xs={24} lg={10}>
           <Card title="Top 10 Movers">
             <Table
               size="small"

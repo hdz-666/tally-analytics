@@ -209,7 +209,7 @@ export default function Users() {
   const editingSelf = editing?.id === currentUser?.id;
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="page">
       <Card
         title="Users"
         extra={

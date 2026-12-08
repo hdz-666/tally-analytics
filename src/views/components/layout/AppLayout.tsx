@@ -1,6 +1,7 @@
 import { ProLayout } from "@ant-design/pro-components";
 import { Outlet, useNavigate, useLocation } from "react-router";
-import { Avatar, Tooltip } from "antd";
+import { useState } from "react";
+import { Alert, Avatar, Grid, Tooltip } from "antd";
 import {
   LogoutOutlined,
   UserOutlined,
@@ -9,7 +10,6 @@ import {
   LineChartOutlined,
   ShoppingCartOutlined,
   RiseOutlined,
-  BarChartOutlined,
   BankOutlined,
   EnvironmentOutlined,
   TeamOutlined,
@@ -18,6 +18,7 @@ import {
 } from "@ant-design/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canAccess } from "@/lib/access";
+import { useOnline } from "@/lib/pwa";
 
 const menuItems = [
   { path: "/", name: "Dashboard", icon: <DashboardOutlined /> },
@@ -37,6 +38,15 @@ export default function AppLayout() {
   const location = useLocation();
   const { user, role, signOut } = useAuth();
   const visibleItems = menuItems.filter((item) => canAccess(role, item.path));
+  // Phones get a slide-out menu. Track it here so picking a page (or the
+  // profile link) closes it — ProLayout only does that for its own links.
+  const isMobile = !Grid.useBreakpoint().md;
+  const online = useOnline();
+  const [collapsed, setCollapsed] = useState(() => window.innerWidth < 768);
+  const go = (path: string) => {
+    navigate(path);
+    if (isMobile) setCollapsed(true);
+  };
 
   const handleSignOut = async () => {
     await signOut();
@@ -45,13 +55,17 @@ export default function AppLayout() {
 
   return (
     <ProLayout
-      title="Tally Analytics"
-      logo={<BarChartOutlined />}
+      title="PE Dashboard"
+      logo={<img src="/logo.png" alt="" style={{ height: 28, width: 28 }} />}
       layout="side"
       route={{ routes: visibleItems }}
       location={location}
+      collapsed={collapsed}
+      onCollapse={setCollapsed}
+      siderWidth={220}
+      fixSiderbar
       menuItemRender={(item, dom) => (
-        <span onClick={() => item.path && navigate(item.path)}>{dom}</span>
+        <span onClick={() => item.path && go(item.path)}>{dom}</span>
       )}
       menuFooterRender={() => (
         <div
@@ -67,10 +81,10 @@ export default function AppLayout() {
             size={32}
             icon={<UserOutlined />}
             style={{ cursor: "pointer", flexShrink: 0 }}
-            onClick={() => navigate("/profile")}
+            onClick={() => go("/profile")}
           />
           <span
-            onClick={() => navigate("/profile")}
+            onClick={() => go("/profile")}
             style={{
               flex: 1,
               fontSize: 13,
@@ -91,6 +105,13 @@ export default function AppLayout() {
         </div>
       )}
     >
+      {!online && (
+        <Alert
+          banner
+          type="warning"
+          message="You're offline — figures can't refresh until you're back online."
+        />
+      )}
       <Outlet />
     </ProLayout>
   );

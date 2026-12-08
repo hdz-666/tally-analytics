@@ -105,7 +105,7 @@ export default function ProductProfitTable({
       loading={loading}
       columns={columns}
       dataSource={data}
-      scroll={{ x: 1100 }}
+      scroll={{ x: "max-content" }}
       pagination={{ pageSize: 25, showSizeChanger: true, hideOnSinglePage: true }}
     />
   );

@@ -86,7 +86,7 @@ export default function MonthlyProfit({ data, loading, showNet }: { data: Row[];
         columns={columns}
         dataSource={data}
         pagination={false}
-        scroll={{ x: 900 }}
+        scroll={{ x: "max-content" }}
         summary={() =>
           data.length ? (
             <Table.Summary.Row>

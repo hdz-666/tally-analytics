@@ -129,7 +129,7 @@ export default function Forecast() {
   };
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="page">
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col>
           <Space wrap>

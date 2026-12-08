@@ -25,7 +25,7 @@ export default function OrderBook() {
   const [editing, setEditing] = useState<DistributionRecord | null | undefined>(undefined);
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="page">
       <Card
         title={
           <div>

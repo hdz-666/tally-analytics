@@ -37,12 +37,14 @@ export default function Login() {
         alignItems: "center",
         justifyContent: "center",
         background: "#f0f2f5",
+        padding: 16,
       }}
     >
-      <Card style={{ width: 380, boxShadow: "0 4px 24px rgba(0,0,0,0.08)" }}>
+      <Card style={{ width: "100%", maxWidth: 380, boxShadow: "0 4px 24px rgba(0,0,0,0.08)" }}>
         <div style={{ textAlign: "center", marginBottom: 32 }}>
+          <img src="/logo.png" alt="" style={{ width: 72, height: 72, marginBottom: 8 }} />
           <Title level={3} style={{ margin: 0 }}>
-            Tally Analytics
+            PE Dashboard
           </Title>
           <Typography.Text type="secondary">Sign in to continue</Typography.Text>
         </div>

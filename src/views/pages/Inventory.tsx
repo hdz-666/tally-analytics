@@ -62,7 +62,7 @@ export default function Inventory() {
   };
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="page">
       {/* Legend */}
       <Card size="small" style={{ marginBottom: 16, background: "#fafafa" }} bordered={false}>
         <Space size={24} wrap>

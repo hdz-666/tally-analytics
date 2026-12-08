@@ -265,32 +265,32 @@ function LedgerHealthTab() {
   ];
 
   const expandedRow = (r: LedgerHealth) => (
-    <Row gutter={16} style={{ padding: "8px 0" }}>
-      <Col span={4}>
+    <Row gutter={[16, 12]} style={{ padding: "8px 0" }}>
+      <Col xs={12} sm={8} md={4}>
         <Statistic title="Total Invoiced" value={`₹${fmt(r.total_invoiced)}`} />
       </Col>
-      <Col span={4}>
+      <Col xs={12} sm={8} md={4}>
         <Statistic title="Total Received" value={`₹${fmt(r.total_received)}`} />
       </Col>
-      <Col span={4}>
+      <Col xs={12} sm={8} md={4}>
         <Statistic title="No. of Invoices" value={r.total_invoices} />
       </Col>
-      <Col span={4}>
+      <Col xs={12} sm={8} md={4}>
         <Statistic title="No. of Receipts" value={r.total_receipts} />
       </Col>
-      <Col span={4}>
+      <Col xs={12} sm={8} md={4}>
         <Statistic
           title="12M Revenue"
           value={`₹${fmt(r.revenue_12m)}`}
         />
       </Col>
-      <Col span={4}>
+      <Col xs={12} sm={8} md={4}>
         <Statistic
           title="Days Since Receipt"
           value={r.days_since_last_receipt >= 999 ? "Never" : `${r.days_since_last_receipt}d`}
         />
       </Col>
-      <Col span={4}>
+      <Col xs={12} sm={8} md={4}>
         <Statistic
           title="Days Overdue"
           value={r.overdue_days > 0 ? `${r.overdue_days}d` : "—"}
@@ -330,8 +330,8 @@ function LedgerHealthTab() {
       </Card>
 
       {/* Summary cards */}
-      <Row gutter={16} style={{ marginBottom: 16 }}>
-        <Col span={6}>
+      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+        <Col xs={12} md={6}>
           <Card size="small">
             <Statistic
               title={
@@ -345,7 +345,7 @@ function LedgerHealthTab() {
             />
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card size="small">
             <Statistic
               title={
@@ -360,7 +360,7 @@ function LedgerHealthTab() {
             />
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card size="small">
             <Statistic
               title={
@@ -375,7 +375,7 @@ function LedgerHealthTab() {
             />
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card size="small">
             <Statistic
               title={
@@ -391,8 +391,8 @@ function LedgerHealthTab() {
       </Row>
 
       {/* DSO / ADD stats + Aging donut */}
-      <Row gutter={16} style={{ marginBottom: 16 }}>
-        <Col span={6}>
+      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+        <Col xs={12} md={6}>
           <Card size="small">
             <Statistic
               title={
@@ -406,7 +406,7 @@ function LedgerHealthTab() {
             />
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card size="small">
             <Statistic
               title={
@@ -420,7 +420,7 @@ function LedgerHealthTab() {
             />
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card size="small">
             <Statistic
               title={
@@ -434,7 +434,7 @@ function LedgerHealthTab() {
             />
           </Card>
         </Col>
-        <Col span={6}>
+        <Col xs={12} md={6}>
           <Card size="small" style={{ height: "100%" }}>
             <ReactECharts
               style={{ height: 100 }}
@@ -503,7 +503,7 @@ function LedgerHealthTab() {
           expandable={{ expandedRowRender: expandedRow }}
           pagination={{ pageSize: 20, showSizeChanger: true }}
           size="small"
-          scroll={{ x: 900 }}
+          scroll={{ x: "max-content" }}
         />
       </Card>
     </div>
@@ -754,7 +754,7 @@ function PnlTab() {
 
 export default function Ledger() {
   return (
-    <div style={{ padding: 24 }}>
+    <div className="page">
       <Tabs
         defaultActiveKey="health"
         items={[
