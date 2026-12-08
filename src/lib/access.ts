@@ -10,6 +10,7 @@ export const PAGE_ROLES: Record<string, Role[]> = {
   "/inventory": STAFF,
   "/sales": ALL,
   "/sales/ledgers": ALL,
+  "/folder-analysis": ["admin"],
   "/area-sales": ALL,
   "/order-book": ALL,
   "/purchases": ["admin"],

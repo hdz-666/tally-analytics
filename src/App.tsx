@@ -21,6 +21,7 @@ const OrderBook = lazy(() => import("@/views/pages/OrderBook"));
 const SalesByLedger = lazy(() => import("@/views/pages/SalesByLedger"));
 const Purchases = lazy(() => import("@/views/pages/Purchases"));
 const GrossProfit = lazy(() => import("@/views/pages/GrossProfit"));
+const FolderSalesAnalysis = lazy(() => import("@/views/pages/FolderSalesAnalysis"));
 const Login = lazy(() => import("@/views/pages/Login"));
 
 const queryClient = new QueryClient({
@@ -34,6 +35,7 @@ const pages: { path: string; element: React.ReactNode }[] = [
   { path: "/inventory", element: <Inventory /> },
   { path: "/sales", element: <Sales /> },
   { path: "/sales/ledgers", element: <SalesByLedger /> },
+  { path: "/folder-analysis", element: <FolderSalesAnalysis /> },
   { path: "/area-sales", element: <AreaSales /> },
   { path: "/order-book", element: <OrderBook /> },
   { path: "/purchases", element: <Purchases /> },
