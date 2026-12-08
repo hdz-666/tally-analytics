@@ -1,3 +1,4 @@
+import { sizeablePagination } from "@/lib/pagination";
 import { useMemo, useState } from "react";
 import { Card, Col, Empty, Row, Select, Space, Table, Tag, Typography } from "antd";
 import type { TableProps } from "antd";
@@ -109,7 +110,7 @@ export default function DealerAnalysis({ records }: { records: DistributionRecor
           size="small"
           columns={columns}
           dataSource={mine}
-          pagination={{ pageSize: 25, hideOnSinglePage: true }}
+          pagination={sizeablePagination()}
         />
       </Card>
     </>

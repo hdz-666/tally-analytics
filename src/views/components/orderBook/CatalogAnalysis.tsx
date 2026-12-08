@@ -1,3 +1,4 @@
+import { sizeablePagination } from "@/lib/pagination";
 import { useMemo, useState } from "react";
 import { Card, Col, Input, Row, Segmented, Table, Tag } from "antd";
 import type { TableProps } from "antd";
@@ -125,7 +126,7 @@ export default function CatalogAnalysis({
               columns={columns}
               dataSource={tableRows}
               scroll={{ x: 1000 }}
-              pagination={{ pageSize: 25, hideOnSinglePage: true }}
+              pagination={sizeablePagination()}
             />
           </Card>
         </Col>

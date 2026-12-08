@@ -80,6 +80,23 @@ export const useUpdateRecord = () =>
     "Could not update record.",
   );
 
+export const useDispatch = () =>
+  useOrderBookMutation(
+    ({ ids, sentOn }: { ids: number[]; sentOn?: string }) => orderBookApi.dispatch(ids, sentOn),
+    "Marked as dispatched",
+    "Could not mark as dispatched.",
+  );
+
+/** Quiet: printing is its own confirmation. */
+export const useMarkSlipsPrinted = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: number[]) => orderBookApi.markSlipsPrinted(ids),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["order-book"] }),
+    onError: (err) => message.error(errorDetail(err, "Could not record the printed slips.")),
+  });
+};
+
 export const useSetPresence = () =>
   useOrderBookMutation(
     ({ id, presence }: { id: number; presence: Presence }) =>

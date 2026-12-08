@@ -44,6 +44,8 @@ let nextId = 1;
 const record = (o: Partial<DistributionRecord> = {}): DistributionRecord => ({
   id: nextId++,
   sent_on: "2026-02-04",
+  ordered_on: null,
+  slip_printed_at: null,
   catalog_id: 1,
   catalog_name: "ZURICH SEASON 8",
   stock_group: null,

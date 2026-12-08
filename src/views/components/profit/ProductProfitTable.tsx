@@ -1,3 +1,4 @@
+import { sizeablePagination } from "@/lib/pagination";
 import { Button, Table, Tag, Tooltip, Typography } from "antd";
 import type { TableProps } from "antd";
 import type { CostSource, ProductProfit } from "@/models/profit";
@@ -106,7 +107,7 @@ export default function ProductProfitTable({
       columns={columns}
       dataSource={data}
       scroll={{ x: "max-content" }}
-      pagination={{ pageSize: 25, showSizeChanger: true, hideOnSinglePage: true }}
+      pagination={sizeablePagination()}
     />
   );
 }

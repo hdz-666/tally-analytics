@@ -5,6 +5,7 @@ import { Button, ConfigProvider, Result, Spin } from "antd";
 import enUS from "antd/locale/en_US";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { canAccess, homePath } from "@/lib/access";
+import { antdTheme } from "@/lib/theme";
 import AppLayout from "@/views/components/layout/AppLayout";
 
 // Each page loads on first visit, so the app opens fast on a phone.
@@ -98,7 +99,7 @@ function ProtectedRoutes() {
 
 export default function App() {
   return (
-    <ConfigProvider locale={enUS}>
+    <ConfigProvider locale={enUS} theme={antdTheme}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <BrowserRouter>

@@ -11,6 +11,9 @@ export const useStockGroups = () =>
   useQuery({
     queryKey: ["stock", "groups"],
     queryFn: stockApi.getGroups,
+    // Small list; refetch on every page open so categories added in Tally
+    // show up right after a sync instead of after the 5-minute cache.
+    staleTime: 0,
   });
 
 export const useStockSummary = () =>

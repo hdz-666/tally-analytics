@@ -1,3 +1,4 @@
+import { sizeablePagination } from "@/lib/pagination";
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import {
@@ -26,6 +27,7 @@ import { inr } from "@/lib/format";
 import { getDescendantGroups } from "@/lib/stockGroups";
 import type { LedgerFilters, LedgerInvoiceLine, LedgerSales } from "@/models/sales";
 import SalesTrendChart from "@/views/components/charts/SalesTrendChart";
+import { groupTreeData } from "@/views/components/filters/PeriodFilterBar";
 
 const { Text } = Typography;
 
@@ -131,7 +133,7 @@ function LedgerDetail({
           loading={isLoading}
           columns={columns}
           dataSource={invoices}
-          pagination={{ pageSize: 20, hideOnSinglePage: true }}
+          pagination={sizeablePagination()}
           expandable={{
             expandedRowRender: (inv) => (
               <Table<LedgerInvoiceLine>
@@ -248,7 +250,7 @@ export default function SalesByLedger() {
               showSearch
               placeholder="All categories"
               style={{ width: 220 }}
-              treeData={groups.map((g) => ({ id: g.name, pId: g.parent ?? null, title: g.name, value: g.name }))}
+              treeData={groupTreeData(groups)}
               value={selectedGroup}
               onChange={setSelectedGroup}
               treeNodeFilterProp="title"
@@ -296,7 +298,7 @@ export default function SalesByLedger() {
           loading={isLoading}
           columns={columns}
           dataSource={matching}
-          pagination={{ pageSize: 25, showSizeChanger: true, hideOnSinglePage: true }}
+          pagination={sizeablePagination()}
           onRow={(l) => ({ onClick: () => open(l.party_name), style: { cursor: "pointer" } })}
           locale={{ emptyText: <Empty description="No sales for these filters" /> }}
         />

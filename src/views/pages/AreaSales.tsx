@@ -1,3 +1,4 @@
+import { BRAND, brandShade } from "@/lib/theme";
 import { useEffect, useMemo, useState } from "react";
 import { Card, Row, Col, DatePicker, Select, Space, Table, TreeSelect, Typography, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -42,17 +43,6 @@ const RESOLUTION_OPACITY: Record<AreaSalesRow["resolution_level"], number> = {
   state: 0.4,
 };
 
-// Single-hue sequential ramp (magnitude encoding) — light to dark blue,
-// matching the app's existing primary blue (#1677ff).
-function blueShade(t: number): string {
-  const clamped = Math.max(0, Math.min(1, t));
-  const from = { r: 145, g: 202, b: 255 }; // antd blue-3
-  const to = { r: 9, g: 88, b: 217 }; // antd blue-7
-  const r = Math.round(from.r + (to.r - from.r) * clamped);
-  const g = Math.round(from.g + (to.g - from.g) * clamped);
-  const b = Math.round(from.b + (to.b - from.b) * clamped);
-  return `rgb(${r}, ${g}, ${b})`;
-}
 
 type FilterParams = AreaSalesFilters | undefined;
 
@@ -394,7 +384,7 @@ export default function AreaSales() {
         {
           type: "bar",
           data: top20.map((a) => a.sold_amount),
-          itemStyle: { color: "#1677ff" },
+          itemStyle: { color: BRAND },
           label: { show: true, position: "top", formatter: (p: any) => fmt(p.value), fontSize: 10 },
         },
       ],
@@ -523,8 +513,8 @@ export default function AreaSales() {
                   center={[p.lat, p.lon]}
                   radius={markerRadius(p.sold_amount)}
                   pathOptions={{
-                    color: blueShade(p.sold_amount / maxAmount),
-                    fillColor: blueShade(p.sold_amount / maxAmount),
+                    color: brandShade(p.sold_amount / maxAmount),
+                    fillColor: brandShade(p.sold_amount / maxAmount),
                     fillOpacity: RESOLUTION_OPACITY[p.confidence],
                     opacity: RESOLUTION_OPACITY[p.confidence],
                     dashArray: p.kind === "residual" ? "4 3" : undefined,

@@ -3,7 +3,8 @@ import type {
   Catalog,
   CatalogInput,
   Client,
-  DistributionRecord,
+  DispatchResult,
+  OrderBookRecord,
   Presence,
   RecordInput,
   RecordSaveResult,
@@ -22,13 +23,21 @@ export const orderBookApi = {
     api.delete(`/order-book/catalogs/${id}`).then(() => undefined),
 
   getRecords: () =>
-    api.get<DistributionRecord[]>("/order-book/records").then((r) => r.data),
+    api.get<OrderBookRecord[]>("/order-book/records").then((r) => r.data),
 
   createRecord: (body: RecordInput) =>
     api.post<RecordSaveResult>("/order-book/records", body).then((r) => r.data),
 
   updateRecord: (id: number, body: RecordInput) =>
     api.put<RecordSaveResult>(`/order-book/records/${id}`, body).then((r) => r.data),
+
+  dispatch: (ids: number[], sent_on?: string) =>
+    api
+      .post<DispatchResult>("/order-book/records/dispatch", { ids, sent_on })
+      .then((r) => r.data),
+
+  markSlipsPrinted: (ids: number[]) =>
+    api.post("/order-book/records/slips-printed", { ids }).then(() => undefined),
 
   setPresence: (id: number, presence: Presence) =>
     api.patch(`/order-book/records/${id}/presence`, { presence }).then(() => undefined),

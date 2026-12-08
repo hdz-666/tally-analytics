@@ -11,7 +11,13 @@ const { state } = vi.hoisted(() => ({
 
 vi.mock("echarts-for-react", () => ({ default: () => null }));
 vi.mock("@/viewmodels/useStock", () => ({
-  useStockGroups: () => ({ data: [{ name: "Gloirio", parent: null }] }),
+  useStockGroups: () => ({
+    data: [
+      { name: "Gloirio", parent: null },
+      { name: "Gloirio Vintex", parent: "Gloirio" },
+      { name: "Trend", parent: null },
+    ],
+  }),
   useStockItems: () => ({ data: [{ name: "Sheet" }, { name: "Bond 5KG" }] }),
 }));
 vi.mock("@/viewmodels/useProfit", () => ({
@@ -169,5 +175,32 @@ describe("GrossProfit", () => {
     render(<GrossProfit />);
     expect(screen.queryByText(/counts only overheads and interest set as % of sales/)).toBeNull();
     expect(kpi("Net Profit")).toBe("₹23,000");
+  });
+
+  it("drills into a category from the Categories tab, including sub-categories", () => {
+    state.report!.products.push(
+      product({ item: "Vintex 1mm", stock_group: "Gloirio Vintex", sales: 20_000, gross_profit: 5_000 }),
+      product({ item: "Pipe", stock_group: "Trend", sales: 9_000, gross_profit: 1_000 }),
+    );
+    render(<GrossProfit />);
+    const rowFor = (name: string) =>
+      screen.getAllByRole("row").find((r) => r.querySelector("td")?.textContent === name)!;
+
+    fireEvent.click(screen.getByRole("tab", { name: "Categories" }));
+    fireEvent.click(rowFor("Gloirio"));
+
+    // Back on Products, showing Gloirio and its sub-category, not Trend
+    expect(screen.getByRole("tab", { name: "Products", selected: true })).toBeTruthy();
+    expect(screen.getByText("Sheet")).toBeTruthy();
+    expect(screen.getByText("Bond 5KG")).toBeTruthy();
+    expect(screen.getByText("Vintex 1mm")).toBeTruthy();
+    expect(screen.queryByText("Pipe")).toBeNull();
+    expect(screen.getByText(/3 products · Sales ₹1.70 L · Gross profit ₹43,000/)).toBeTruthy();
+
+    // A sub-category on its own
+    fireEvent.click(screen.getByRole("tab", { name: "Categories" }));
+    fireEvent.click(rowFor("Gloirio Vintex"));
+    expect(screen.getByText("Vintex 1mm")).toBeTruthy();
+    expect(screen.queryByText("Sheet")).toBeNull();
   });
 });
