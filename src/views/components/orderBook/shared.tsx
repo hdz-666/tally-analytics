@@ -5,14 +5,20 @@ import {
   QuestionCircleOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
-import type { Catalog, Presence, RecordStatus } from "@/models/orderBook";
+import type { Catalog, Presence, RecordStatus, SentStatus } from "@/models/orderBook";
 
 export const fmtDate = (d: string) => dayjs(d).format("DD MMM YYYY");
 
-export const STATUS: Record<RecordStatus, { label: string; color: string }> = {
+/** Statuses of catalogs that have gone out (Distribution Log filters). */
+export const SENT_STATUS: Record<SentStatus, { label: string; color: string }> = {
   sent: { label: "Sent", color: "blue" },
   received: { label: "Received", color: "green" },
   returned: { label: "Returned", color: "default" },
+};
+
+export const STATUS: Record<RecordStatus, { label: string; color: string }> = {
+  queued: { label: "To dispatch", color: "orange" },
+  ...SENT_STATUS,
 };
 
 // Status colors carry an icon and a label too — never color alone.

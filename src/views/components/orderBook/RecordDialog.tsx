@@ -21,7 +21,7 @@ import {
 import type {
   Catalog,
   CatalogType,
-  DistributionRecord,
+  OrderBookRecord,
   Presence,
   RecordInput,
   RecordStatus,
@@ -29,7 +29,8 @@ import type {
 import { catalogLabel, PRESENCE, STATUS } from "./shared";
 
 interface RecordFormValues {
-  sent_on: Dayjs;
+  sent_on?: Dayjs | null;
+  ordered_on?: Dayjs | null;
   catalog_id: number;
   retailer: string;
   location?: string;
@@ -42,8 +43,9 @@ interface RecordFormValues {
   notes?: string;
 }
 
-const toForm = (r: DistributionRecord): RecordFormValues => ({
-  sent_on: dayjs(r.sent_on),
+const toForm = (r: OrderBookRecord): RecordFormValues => ({
+  sent_on: r.sent_on ? dayjs(r.sent_on) : null,
+  ordered_on: r.ordered_on ? dayjs(r.ordered_on) : null,
   catalog_id: r.catalog_id,
   retailer: r.retailer,
   location: r.location ?? undefined,
@@ -56,14 +58,18 @@ const toForm = (r: DistributionRecord): RecordFormValues => ({
   notes: r.notes ?? undefined,
 });
 
+const ymd = (d: Dayjs | null | undefined) => d?.format("YYYY-MM-DD") ?? null;
+
 const toInput = (v: RecordFormValues): RecordInput => ({
-  sent_on: v.sent_on.format("YYYY-MM-DD"),
+  // An order still to dispatch has no sent date (and takes no stock yet).
+  sent_on: v.status === "queued" ? null : ymd(v.sent_on),
+  ordered_on: ymd(v.ordered_on),
   catalog_id: v.catalog_id,
   retailer: v.retailer.trim(),
   location: v.location?.trim() || null,
   type: v.type,
   qty: v.qty,
-  returned_qty: v.returned_qty ?? 0,
+  returned_qty: v.status === "queued" ? 0 : (v.returned_qty ?? 0),
   status: v.status,
   presence: v.presence,
   presence_checked_on: v.presence_checked_on?.format("YYYY-MM-DD") ?? null,
@@ -79,11 +85,14 @@ export default function RecordDialog({
   record,
   open,
   onClose,
+  defaultStatus = "sent",
 }: {
   /** null = new record */
-  record: DistributionRecord | null;
+  record: OrderBookRecord | null;
   open: boolean;
   onClose: () => void;
+  /** For a new record: "queued" adds an order to the Dispatch Queue. */
+  defaultStatus?: RecordStatus;
 }) {
   const [form] = Form.useForm<RecordFormValues>();
   const { data: catalogs = [] } = useCatalogs();
@@ -97,6 +106,8 @@ export default function RecordDialog({
     [clients],
   );
   const qty = Form.useWatch("qty", form);
+  const status: RecordStatus | undefined = Form.useWatch("status", form);
+  const queued = (status ?? record?.status ?? defaultStatus) === "queued";
 
   const submit = async () => {
     const values = await form.validateFields();
@@ -108,7 +119,13 @@ export default function RecordDialog({
 
   return (
     <Modal
-      title={record ? `Modify Record — ${record.retailer}` : "Add Record"}
+      title={
+        record
+          ? `${record.status === "queued" ? "Modify Order" : "Modify Record"} — ${record.retailer}`
+          : defaultStatus === "queued"
+            ? "Add Order to Dispatch"
+            : "Add Record"
+      }
       open={open}
       okText={record ? "Save" : "Add"}
       confirmLoading={saving}
@@ -124,19 +141,42 @@ export default function RecordDialog({
         initialValues={
           record
             ? toForm(record)
-            : { sent_on: dayjs(), type: "folder", qty: 1, status: "sent", presence: "unknown" }
+            : {
+                sent_on: dayjs(),
+                ordered_on: dayjs(),
+                type: "folder",
+                qty: 1,
+                status: defaultStatus,
+                presence: "unknown",
+              }
         }
         onValuesChange={(changed: Partial<RecordFormValues>) => {
           // A presence change is a check made today unless a date is picked.
           if ("presence" in changed) {
             form.setFieldValue("presence_checked_on", changed.presence === "unknown" ? null : dayjs());
           }
+          // Sending an order from the queue: it went out today unless changed.
+          if (changed.status && changed.status !== "queued" && !form.getFieldValue("sent_on")) {
+            form.setFieldValue("sent_on", dayjs());
+          }
         }}
       >
         <Space size={16} align="start" wrap>
-          <Form.Item name="sent_on" label="Date sent" rules={[{ required: true }]}>
-            <DatePicker format="DD MMM YYYY" />
-          </Form.Item>
+          {queued ? (
+            <Form.Item name="ordered_on" label="Order date" rules={[{ required: true }]}>
+              <DatePicker format="DD MMM YYYY" />
+            </Form.Item>
+          ) : (
+            <>
+              <Form.Item name="sent_on" label="Date sent" rules={[{ required: true }]}>
+                <DatePicker format="DD MMM YYYY" />
+              </Form.Item>
+              {/* Keep the original order date once it's dispatched. */}
+              <Form.Item name="ordered_on" hidden>
+                <DatePicker />
+              </Form.Item>
+            </>
+          )}
           <Form.Item name="type" label="Type" rules={[{ required: true }]}>
             <Radio.Group optionType="button">
               <Radio value="folder">Folder</Radio>
@@ -199,6 +239,8 @@ export default function RecordDialog({
               options={Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label }))}
             />
           </Form.Item>
+          {!queued && (
+          <>
           <Form.Item
             name="returned_qty"
             label="Returned"
@@ -219,6 +261,8 @@ export default function RecordDialog({
           <Form.Item name="presence_checked_on" label="Checked on">
             <DatePicker format="DD MMM YYYY" />
           </Form.Item>
+          </>
+          )}
         </Space>
 
         <Form.Item name="notes" label="Notes">

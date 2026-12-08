@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/theme";
 import ReactECharts from "echarts-for-react";
 import type { ForecastPoint } from "@/models/forecast";
 import type { MonthlySales } from "@/models/sales";
@@ -38,7 +39,7 @@ export default function ForecastChart({ actual, forecast, item }: Props) {
         name: "Actual",
         type: "bar",
         data: [...actualQty, ...Array(forecastMonths.length).fill(null)],
-        itemStyle: { color: "#1677ff" },
+        itemStyle: { color: BRAND },
       },
       {
         name: "Forecast",

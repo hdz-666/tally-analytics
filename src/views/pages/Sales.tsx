@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/theme";
 import { useState, useMemo } from "react";
 import { Button, Card, Row, Col, DatePicker, Space, TreeSelect, Statistic, Tooltip } from "antd";
 import { ArrowUpOutlined, ArrowDownOutlined, UnorderedListOutlined } from "@ant-design/icons";
@@ -187,7 +188,7 @@ export default function Sales() {
         {
           type: "bar",
           data: top30.map((m) => m.total_amount),
-          itemStyle: { color: "#1677ff" },
+          itemStyle: { color: BRAND },
           label: {
             show: true,
             position: "top",

@@ -1,3 +1,5 @@
+import { sizeablePagination } from "@/lib/pagination";
+import { BRAND } from "@/lib/theme";
 import { useState, useMemo } from "react";
 import {
   Card,
@@ -416,7 +418,7 @@ function LedgerHealthTab() {
                 </span>
               }
               value={aging?.best_possible_dso != null ? `${aging.best_possible_dso}d` : "—"}
-              valueStyle={{ color: "#1677ff" }}
+              valueStyle={{ color: BRAND }}
             />
           </Card>
         </Col>
@@ -501,7 +503,7 @@ function LedgerHealthTab() {
           columns={columns}
           loading={isLoading}
           expandable={{ expandedRowRender: expandedRow }}
-          pagination={{ pageSize: 20, showSizeChanger: true }}
+          pagination={sizeablePagination(25)}
           size="small"
           scroll={{ x: "max-content" }}
         />
@@ -561,7 +563,7 @@ function PnlTab() {
         name: "Revenue",
         type: "bar",
         data: filteredRows.map((r) => r.revenue),
-        itemStyle: { color: "#1677ff" },
+        itemStyle: { color: BRAND },
       },
       {
         name: "COGS",
@@ -698,7 +700,7 @@ function PnlTab() {
       >
         <Space size={24} wrap>
           <Text type="secondary" style={{ fontSize: 12 }}>
-            <span style={{ color: "#1677ff" }}>■</span> <strong>Revenue</strong> — Total billed to customers
+            <span style={{ color: BRAND }}>■</span> <strong>Revenue</strong> — Total billed to customers
           </Text>
           <Text type="secondary" style={{ fontSize: 12 }}>
             <span style={{ color: "#ff7875" }}>■</span> <strong>COGS</strong> — Purchase cost (Company A)
@@ -741,7 +743,7 @@ function PnlTab() {
           dataSource={[...filteredRows].reverse()}
           columns={columns}
           loading={isLoading}
-          pagination={{ pageSize: 24, showSizeChanger: true }}
+          pagination={sizeablePagination(25)}
           size="small"
           scroll={{ x: 800 }}
         />

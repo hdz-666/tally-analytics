@@ -1,3 +1,4 @@
+import { sizeablePagination } from "@/lib/pagination";
 import { useState } from "react";
 import {
   Button,
@@ -223,7 +224,7 @@ export default function Users() {
           columns={columns}
           dataSource={users}
           loading={isLoading}
-          pagination={{ pageSize: 20, hideOnSinglePage: true }}
+          pagination={sizeablePagination()}
         />
       </Card>
 

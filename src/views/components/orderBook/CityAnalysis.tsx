@@ -1,3 +1,4 @@
+import { sizeablePagination } from "@/lib/pagination";
 import { useMemo, useState } from "react";
 import { Card, Col, Empty, Row, Select, Space, Table, Typography } from "antd";
 import type { TableProps } from "antd";
@@ -98,7 +99,7 @@ export default function CityAnalysis({ records }: { records: DistributionRecord[
           size="small"
           columns={columns}
           dataSource={dealers}
-          pagination={{ pageSize: 25, hideOnSinglePage: true }}
+          pagination={sizeablePagination()}
         />
       </Card>
     </>

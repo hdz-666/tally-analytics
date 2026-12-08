@@ -18,6 +18,7 @@ import {
 } from "@ant-design/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canAccess } from "@/lib/access";
+import { BRAND, BRAND_TINT } from "@/lib/theme";
 import { useOnline } from "@/lib/pwa";
 
 const menuItems = [
@@ -63,6 +64,13 @@ export default function AppLayout() {
       collapsed={collapsed}
       onCollapse={setCollapsed}
       siderWidth={220}
+      token={{
+        sider: {
+          colorTextMenuSelected: BRAND,
+          colorBgMenuItemSelected: BRAND_TINT,
+          colorTextMenuActive: BRAND,
+        },
+      }}
       fixSiderbar
       menuItemRender={(item, dom) => (
         <span onClick={() => item.path && go(item.path)}>{dom}</span>

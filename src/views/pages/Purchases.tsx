@@ -1,3 +1,4 @@
+import { sizeablePagination } from "@/lib/pagination";
 import { useMemo, useState } from "react";
 import { Card, Col, Empty, Input, Row, Statistic, Table, Tabs, Typography } from "antd";
 import type { TableProps } from "antd";
@@ -189,7 +190,7 @@ export default function Purchases() {
                     loading={suppliersLoading}
                     columns={supplierColumns}
                     dataSource={suppliers.filter((s) => matches(q, s.party_name))}
-                    pagination={{ pageSize: 25, hideOnSinglePage: true }}
+                    pagination={sizeablePagination()}
                     locale={{ emptyText: empty }}
                   />
                 </>
@@ -206,7 +207,7 @@ export default function Purchases() {
                     loading={itemsLoading}
                     columns={itemColumns}
                     dataSource={items.filter((i) => matches(q, i.item, i.stock_group))}
-                    pagination={{ pageSize: 25, showSizeChanger: true, hideOnSinglePage: true }}
+                    pagination={sizeablePagination()}
                     locale={{ emptyText: empty }}
                   />
                 </>
@@ -221,7 +222,7 @@ export default function Purchases() {
                   loading={groupsLoading}
                   columns={categoryColumns}
                   dataSource={categories}
-                  pagination={{ pageSize: 25, hideOnSinglePage: true }}
+                  pagination={sizeablePagination()}
                   locale={{ emptyText: empty }}
                 />
               ),

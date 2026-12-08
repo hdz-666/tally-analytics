@@ -1,14 +1,15 @@
-import { useState } from "react";
-import { Button, Card, Space, Tabs, Typography } from "antd";
+import { useMemo, useState } from "react";
+import { Badge, Button, Card, Space, Tabs, Typography } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canAddFolder, canModifyFolder } from "@/lib/access";
 import { useCatalogs, useRecords } from "@/viewmodels/useOrderBook";
-import type { DistributionRecord } from "@/models/orderBook";
+import { isQueued, type DistributionRecord, type OrderBookRecord, type QueuedOrder, type RecordStatus } from "@/models/orderBook";
 import DistributionLog from "@/views/components/orderBook/DistributionLog";
 import CatalogAnalysis from "@/views/components/orderBook/CatalogAnalysis";
 import DealerAnalysis from "@/views/components/orderBook/DealerAnalysis";
 import CityAnalysis from "@/views/components/orderBook/CityAnalysis";
+import DispatchQueue from "@/views/components/orderBook/DispatchQueue";
 import RecordDialog from "@/views/components/orderBook/RecordDialog";
 import { AddCatalogModal, ModifyCatalogModal } from "@/views/components/orderBook/CatalogDialogs";
 
@@ -16,13 +17,31 @@ const { Text } = Typography;
 
 export default function OrderBook() {
   const { role } = useAuth();
-  const { data: records = [], isLoading } = useRecords();
+  const { data: all = [], isLoading } = useRecords();
+  // Orders still to dispatch live in their own tab; the log and analysis
+  // only count catalogs that have actually gone out.
+  const [queue, records] = useMemo(() => {
+    const q: QueuedOrder[] = [];
+    const sent: DistributionRecord[] = [];
+    for (const r of all) {
+      if (isQueued(r)) q.push(r);
+      else sent.push(r);
+    }
+    return [q, sent];
+  }, [all]);
   const { data: catalogs = [] } = useCatalogs();
 
   const [addingCatalog, setAddingCatalog] = useState(false);
   const [modifyingCatalog, setModifyingCatalog] = useState(false);
   // undefined = closed, null = new record, record = modifying it
-  const [editing, setEditing] = useState<DistributionRecord | null | undefined>(undefined);
+  const [editing, setEditing] = useState<OrderBookRecord | null | undefined>(undefined);
+  // Status a new record starts with: "queued" from Add Order.
+  const [newStatus, setNewStatus] = useState<RecordStatus>("sent");
+  const [tab, setTab] = useState("log");
+  const add = (status: RecordStatus) => {
+    setNewStatus(status);
+    setEditing(null);
+  };
 
   return (
     <div className="page">
@@ -43,7 +62,16 @@ export default function OrderBook() {
               <Button onClick={() => setModifyingCatalog(true)}>Modify Catalog</Button>
             )}
             {canAddFolder(role) && <Button onClick={() => setAddingCatalog(true)}>Add Catalog</Button>}
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing(null)}>
+            <Button
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setTab("queue");
+                add("queued");
+              }}
+            >
+              Add Order
+            </Button>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => add("sent")}>
               Add Record
             </Button>
           </Space>
@@ -51,12 +79,31 @@ export default function OrderBook() {
       >
         <Tabs
           destroyOnHidden
+          activeKey={tab}
+          onChange={setTab}
           items={[
             {
               key: "log",
               label: "Distribution Log",
               children: (
                 <DistributionLog records={records} loading={isLoading} onEdit={setEditing} />
+              ),
+            },
+            {
+              key: "queue",
+              label: (
+                <Space size={6}>
+                  Dispatch Queue
+                  <Badge count={queue.length} showZero={false} color="orange" />
+                </Space>
+              ),
+              children: (
+                <DispatchQueue
+                  orders={queue}
+                  loading={isLoading}
+                  onEdit={setEditing}
+                  onAdd={() => add("queued")}
+                />
               ),
             },
             {
@@ -77,8 +124,9 @@ export default function OrderBook() {
         allowDelete={canAddFolder(role)}
       />
       <RecordDialog
-        key={editing?.id ?? "new"}
+        key={editing?.id ?? `new-${newStatus}`}
         record={editing ?? null}
+        defaultStatus={newStatus}
         open={editing !== undefined}
         onClose={() => setEditing(undefined)}
       />

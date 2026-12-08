@@ -1,3 +1,4 @@
+import { sizeablePagination } from "@/lib/pagination";
 import { useMemo, useState } from "react";
 import {
   Button,
@@ -18,7 +19,7 @@ import type { Dayjs } from "dayjs";
 import { byCatalog, totals } from "@/lib/orderBookStats";
 import { useClients, useDeleteRecord, useSetPresence } from "@/viewmodels/useOrderBook";
 import type { DistributionRecord, Presence, RecordStatus } from "@/models/orderBook";
-import { fmtDate, KpiRow, PRESENCE, PresenceTag, STATUS } from "./shared";
+import { fmtDate, KpiRow, PRESENCE, PresenceTag, SENT_STATUS, STATUS } from "./shared";
 
 const { Text } = Typography;
 
@@ -214,7 +215,7 @@ export default function DistributionLog({
             placeholder="All statuses"
             value={status}
             onChange={(v) => setStatus(v ?? null)}
-            options={Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label }))}
+            options={Object.entries(SENT_STATUS).map(([value, s]) => ({ value, label: s.label }))}
             style={{ width: 150 }}
           />
           <Select
@@ -282,7 +283,7 @@ export default function DistributionLog({
         dataSource={filtered}
         loading={loading}
         scroll={{ x: 1200 }}
-        pagination={{ pageSize: 50, showSizeChanger: true, hideOnSinglePage: true }}
+        pagination={sizeablePagination(50)}
         locale={{ emptyText: <Empty description="No records match" /> }}
       />
     </>
