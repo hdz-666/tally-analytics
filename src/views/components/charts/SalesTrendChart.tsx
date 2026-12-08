@@ -31,10 +31,10 @@ export default function SalesTrendChart({ data }: Props) {
 
   const option = {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: inr },
-    legend: { bottom: 30, type: "scroll" },
-    grid: { left: 60, right: 20, top: 20, bottom: 80 },
+    legend: { top: 0, type: "scroll" },
+    grid: { left: 60, right: 20, top: 40, bottom: 70 },
     xAxis: { type: "category", data: months, axisLabel: { rotate: 45 } },
-    yAxis: { type: "value", name: "₹ Amount", axisLabel: { formatter: inrAxis } },
+    yAxis: { type: "value", axisLabel: { formatter: inrAxis } },
     dataZoom: [
       { type: "inside", xAxisIndex: 0 },
       { type: "slider", xAxisIndex: 0, bottom: 8, height: 18 },

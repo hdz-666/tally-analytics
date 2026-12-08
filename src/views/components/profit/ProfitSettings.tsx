@@ -692,18 +692,18 @@ function LoansCard() {
           <Input maxLength={256} placeholder="e.g. HDFC CC limit" />
         </Form.Item>
         <Row gutter={12}>
-          <Col span={12}><Form.Item name="principal" label="Loan amount (₹)" rules={[{ required: true, message: "Enter the amount" }]}>
+          <Col xs={24} sm={12}><Form.Item name="principal" label="Loan amount (₹)" rules={[{ required: true, message: "Enter the amount" }]}>
             <InputNumber min={1} style={{ width: "100%" }} />
           </Form.Item></Col>
-          <Col span={12}><Form.Item name="annual_rate_pct" label="Interest % per year" rules={[{ required: true, message: "Enter the rate" }]}>
+          <Col xs={24} sm={12}><Form.Item name="annual_rate_pct" label="Interest % per year" rules={[{ required: true, message: "Enter the rate" }]}>
             <InputNumber min={0} max={100} step={0.25} style={{ width: "100%" }} />
           </Form.Item></Col>
         </Row>
         <Row gutter={12}>
-          <Col span={12}><Form.Item name="start_date" label="From" rules={[{ required: true, message: "Pick a date" }]}>
+          <Col xs={24} sm={12}><Form.Item name="start_date" label="From" rules={[{ required: true, message: "Pick a date" }]}>
             <DatePicker style={{ width: "100%" }} />
           </Form.Item></Col>
-          <Col span={12}><Form.Item name="end_date" label="Until (optional)">
+          <Col xs={24} sm={12}><Form.Item name="end_date" label="Until (optional)">
             <DatePicker style={{ width: "100%" }} />
           </Form.Item></Col>
         </Row>

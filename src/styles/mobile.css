@@ -1,0 +1,114 @@
+/* Page wrapper used by every screen. */
+.page {
+  padding: 24px;
+}
+
+/* Keep controls with a fixed inline width inside the screen. */
+.page .ant-select,
+.page .ant-picker,
+.page .ant-input-affix-wrapper,
+.page .ant-input-number,
+.page .ant-space-item {
+  max-width: 100%;
+}
+
+/* ── Phones and small tablets ─────────────────────────────────────────────── */
+@media (max-width: 767px) {
+  /* ProLayout adds its own content padding; the page padding is enough. */
+  .ant-pro-layout .ant-pro-layout-content {
+    padding: 0 !important;
+  }
+
+  .page {
+    padding: 12px 12px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .page .ant-card-body {
+    padding: 12px;
+  }
+
+  /* Card headers: when the filters don't fit beside the title, they move to
+     their own line instead of squashing the title to nothing. (antd's own
+     rules are .ant-card-scoped, hence the longer selectors.) */
+  .ant-card .ant-card-head {
+    padding-inline: 12px;
+  }
+  .ant-card .ant-card-head .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .ant-card .ant-card-head .ant-card-head-title {
+    flex: 1 0 auto;
+    max-width: 100%;
+    padding-block: 12px 4px;
+  }
+  .ant-card .ant-card-head .ant-card-extra {
+    margin-inline-start: 0;
+    max-width: 100%;
+    padding-bottom: 8px;
+  }
+
+  /* Alerts: the action button goes under the text, not beside it. */
+  .ant-alert.ant-alert-with-description,
+  .ant-alert:has(.ant-alert-action) {
+    flex-wrap: wrap;
+  }
+  .ant-alert .ant-alert-action {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+    margin-top: 8px;
+  }
+  .page .ant-space:not(.ant-space-vertical) {
+    flex-wrap: wrap;
+  }
+
+  /* Tables scroll sideways rather than crushing columns into one-word lines. */
+  .ant-table-wrapper .ant-table-content,
+  .ant-table-wrapper .ant-table-body {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ant-table-wrapper .ant-table-content > table,
+  .ant-table-wrapper .ant-table-body > table,
+  .ant-table-wrapper .ant-table-header > table {
+    width: max-content !important;
+    min-width: 100%;
+  }
+  .ant-table-wrapper .ant-table-cell {
+    white-space: nowrap;
+  }
+  .ant-table-wrapper .ant-table-pagination {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  /* KPI tiles */
+  .ant-statistic-content {
+    font-size: 20px;
+  }
+
+  /* iOS zooms into any input under 16px when it's tapped. */
+  input,
+  textarea,
+  .ant-select-selector,
+  .ant-picker-input > input {
+    font-size: 16px !important;
+  }
+
+  .ant-modal {
+    top: 12px;
+    max-width: calc(100vw - 24px);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .ant-tabs-nav {
+    margin-bottom: 12px !important;
+  }
+}
+
+/* Larger tap targets on touch screens. */
+@media (pointer: coarse) {
+  .ant-btn-sm {
+    min-height: 32px;
+  }
+}

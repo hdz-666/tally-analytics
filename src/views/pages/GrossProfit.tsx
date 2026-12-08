@@ -121,7 +121,7 @@ export default function GrossProfit() {
   ];
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="page">
       <Card
         title="Gross Profit"
         extra={
@@ -202,7 +202,7 @@ export default function GrossProfit() {
                   loading={isLoading}
                   columns={categoryColumns}
                   dataSource={categories}
-                  scroll={{ x: 900 }}
+                  scroll={{ x: "max-content" }}
                   pagination={{ pageSize: 25, hideOnSinglePage: true }}
                 />
               ),

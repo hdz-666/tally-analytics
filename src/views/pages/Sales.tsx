@@ -234,7 +234,7 @@ export default function Sales() {
   );
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="page">
       <Row justify="end" style={{ marginBottom: 16 }}>
         <Button icon={<UnorderedListOutlined />} onClick={() => navigate("/sales/ledgers")}>
           Sales by Ledger

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Button, ConfigProvider, Result, Spin } from "antd";
@@ -5,19 +6,21 @@ import enUS from "antd/locale/en_US";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { canAccess, homePath } from "@/lib/access";
 import AppLayout from "@/views/components/layout/AppLayout";
-import Dashboard from "@/views/pages/Dashboard";
-import Inventory from "@/views/pages/Inventory";
-import Sales from "@/views/pages/Sales";
-import AreaSales from "@/views/pages/AreaSales";
-import Forecast from "@/views/pages/Forecast";
-import Profile from "@/views/pages/Profile";
-import Ledger from "@/views/pages/Ledger";
-import Users from "@/views/pages/Users";
-import OrderBook from "@/views/pages/OrderBook";
-import SalesByLedger from "@/views/pages/SalesByLedger";
-import Purchases from "@/views/pages/Purchases";
-import GrossProfit from "@/views/pages/GrossProfit";
-import Login from "@/views/pages/Login";
+
+// Each page loads on first visit, so the app opens fast on a phone.
+const Dashboard = lazy(() => import("@/views/pages/Dashboard"));
+const Inventory = lazy(() => import("@/views/pages/Inventory"));
+const Sales = lazy(() => import("@/views/pages/Sales"));
+const AreaSales = lazy(() => import("@/views/pages/AreaSales"));
+const Forecast = lazy(() => import("@/views/pages/Forecast"));
+const Profile = lazy(() => import("@/views/pages/Profile"));
+const Ledger = lazy(() => import("@/views/pages/Ledger"));
+const Users = lazy(() => import("@/views/pages/Users"));
+const OrderBook = lazy(() => import("@/views/pages/OrderBook"));
+const SalesByLedger = lazy(() => import("@/views/pages/SalesByLedger"));
+const Purchases = lazy(() => import("@/views/pages/Purchases"));
+const GrossProfit = lazy(() => import("@/views/pages/GrossProfit"));
+const Login = lazy(() => import("@/views/pages/Login"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -39,6 +42,14 @@ const pages: { path: string; element: React.ReactNode }[] = [
   { path: "/users", element: <Users /> },
   { path: "/profile", element: <Profile /> },
 ];
+
+function PageSpin() {
+  return (
+    <div style={{ padding: 48, textAlign: "center" }}>
+      <Spin />
+    </div>
+  );
+}
 
 function FullPageSpin() {
   return (
@@ -72,7 +83,11 @@ function ProtectedRoutes() {
         {pages
           .filter((p) => canAccess(role, p.path))
           .map((p) => (
-            <Route key={p.path} path={p.path} element={p.element} />
+            <Route
+              key={p.path}
+              path={p.path}
+              element={<Suspense fallback={<PageSpin />}>{p.element}</Suspense>}
+            />
           ))}
         {/* Pages this role can't open (and unknown URLs) land on their home page */}
         <Route path="*" element={<Navigate to={homePath(role)} replace />} />
@@ -102,5 +117,9 @@ function PublicRoute() {
   const { session, loading } = useAuth();
   if (loading) return null;
   if (session) return <Navigate to="/" replace />;
-  return <Login />;
+  return (
+    <Suspense fallback={<FullPageSpin />}>
+      <Login />
+    </Suspense>
+  );
 }

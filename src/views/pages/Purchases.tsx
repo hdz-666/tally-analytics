@@ -143,7 +143,7 @@ export default function Purchases() {
   );
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="page">
       <Card
         title="Purchases"
         extra={

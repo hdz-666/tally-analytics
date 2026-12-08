@@ -232,7 +232,7 @@ export default function SalesByLedger() {
   ];
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="page">
       <Card
         title={
           <Space>
