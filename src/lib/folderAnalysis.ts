@@ -123,16 +123,17 @@ export function buildFolderAnalysis(
     }
   }
 
-  // Folders count only once their retailer name is linked to a party.
-  const linked = new Map<string, string>();
+  // Folders count only once their dealer is linked to a party.
+  const linked = new Map<number, { party: string; dealer: string }>();
   for (const m of data.matches) {
     if ((m.status === "exact" || m.status === "confirmed") && m.party_name) {
-      linked.set(m.retailer, m.party_name);
+      linked.set(m.dealer_id, { party: m.party_name, dealer: m.retailer });
     }
   }
   for (const f of data.folders) {
-    const linkedParty = linked.get(f.retailer);
-    if (!linkedParty) continue;
+    const link = linked.get(f.dealer_id);
+    if (!link) continue;
+    const linkedParty = link.party;
     // The Tally cash ledger is shown as the one cash / walk-in row.
     const party =
       linkedParty.trim().toUpperCase() === "CASH" ? CASH_PARTY : linkedParty;
@@ -141,7 +142,7 @@ export function buildFolderAnalysis(
     r.folders += f.folders;
     r.boxes += f.boxes;
     if (!r.catalogs.includes(f.catalog_name)) r.catalogs.push(f.catalog_name);
-    if (!r.retailers.includes(f.retailer)) r.retailers.push(f.retailer);
+    if (!r.retailers.includes(link.dealer)) r.retailers.push(link.dealer);
     if (!r.firstSent || f.first_sent < r.firstSent) r.firstSent = f.first_sent;
     if (!r.lastSent || f.last_sent > r.lastSent) r.lastSent = f.last_sent;
   }

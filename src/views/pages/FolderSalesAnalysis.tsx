@@ -22,7 +22,7 @@ import { inr } from "@/lib/format";
 import { exportFolderAnalysisXls } from "@/utils/exportXls";
 import PeriodFilterBar from "@/views/components/filters/PeriodFilterBar";
 import { fmtDate, KpiRow } from "@/views/components/orderBook/shared";
-import MatchReview from "@/views/components/folderAnalysis/MatchReview";
+import DealerLinks from "@/views/components/folderAnalysis/DealerLinks";
 
 const { Text } = Typography;
 
@@ -265,7 +265,7 @@ export default function FolderSalesAnalysis() {
               ),
             },
             {
-              key: "matches",
+              key: "dealers",
               label: (
                 <Badge
                   count={toReview}
@@ -273,10 +273,16 @@ export default function FolderSalesAnalysis() {
                   offset={[8, -2]}
                   color="orange"
                 >
-                  Name matches
+                  Dealers ↔ Tally
                 </Badge>
               ),
-              children: <MatchReview matches={matches} loading={isLoading} />,
+              children: (
+                <DealerLinks
+                  matches={matches}
+                  parties={data?.parties ?? []}
+                  loading={isLoading}
+                />
+              ),
             },
           ]}
         />

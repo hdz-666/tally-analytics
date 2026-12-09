@@ -41,7 +41,7 @@ const DATA: FolderAnalysis = {
   rate_diffs: [{ party_name: "Ply Planet", amount: 50 }],
   folders: [
     {
-      retailer: "Ply Planet",
+      dealer_id: 1,
       catalog_name: "Iris 1",
       stock_group: "GLOIRIO IRIS 1",
       folders: 2,
@@ -50,7 +50,7 @@ const DATA: FolderAnalysis = {
       last_sent: "2026-06-01",
     },
     {
-      retailer: "Ply Planet",
+      dealer_id: 1,
       catalog_name: "Hinges",
       stock_group: "HINGE",
       folders: 0,
@@ -59,7 +59,7 @@ const DATA: FolderAnalysis = {
       last_sent: "2026-04-01",
     },
     {
-      retailer: "Ply-Planet Indore",
+      dealer_id: 2,
       catalog_name: "Fibrano",
       stock_group: "ARTH DECOR FIBRANO",
       folders: 1,
@@ -68,7 +68,7 @@ const DATA: FolderAnalysis = {
       last_sent: "2026-09-01",
     },
     {
-      retailer: "Sharma Sunmica",
+      dealer_id: 3,
       catalog_name: "Iris 1",
       stock_group: "GLOIRIO IRIS 1",
       folders: 5,
@@ -79,6 +79,8 @@ const DATA: FolderAnalysis = {
   ],
   matches: [
     {
+      dealer_id: 1,
+      ref_id: "D0001",
       retailer: "Ply Planet",
       location: null,
       party_name: "Ply Planet",
@@ -88,6 +90,8 @@ const DATA: FolderAnalysis = {
       rejected: [],
     },
     {
+      dealer_id: 2,
+      ref_id: "D0002",
       retailer: "Ply-Planet Indore",
       location: "Indore",
       party_name: "Ply Planet",
@@ -97,6 +101,8 @@ const DATA: FolderAnalysis = {
       rejected: [],
     },
     {
+      dealer_id: 3,
+      ref_id: "D0003",
       retailer: "Sharma Sunmica",
       location: "Bhopal",
       party_name: "Sharma Laminates",
@@ -106,6 +112,7 @@ const DATA: FolderAnalysis = {
       rejected: [],
     },
   ],
+  parties: ["Ply Planet", "Sharma Laminates"],
 };
 
 describe("buildFolderAnalysis", () => {
@@ -166,9 +173,11 @@ describe("cash folders", () => {
   it("puts folders linked to the Tally CASH ledger on the cash / walk-in row", () => {
     const data: FolderAnalysis = {
       ...DATA,
-      folders: [{ ...DATA.folders[0], retailer: "Counter sale" }],
+      folders: [{ ...DATA.folders[0], dealer_id: 9 }],
       matches: [
         {
+          dealer_id: 9,
+          ref_id: "D0009",
           retailer: "Counter sale",
           location: null,
           party_name: "CASH",
@@ -203,22 +212,14 @@ const { spies, state } = vi.hoisted(() => ({
 vi.mock("@/viewmodels/useStock", () => ({
   useStockGroups: () => ({ data: GROUPS }),
 }));
-vi.mock("@/viewmodels/useOrderBook", () => ({
-  useClients: () => ({
-    data: [
-      { name: "Ply Planet", location: null },
-      { name: "Sharma Laminates", location: null },
-    ],
-  }),
-}));
 vi.mock("@/viewmodels/useFolderAnalysis", () => ({
   useFolderAnalysis: (p: unknown) => {
     spies.params.push(p);
     return { data: state.data, isLoading: false };
   },
-  useConfirmMatch: () => ({ mutate: spies.confirm, isPending: false }),
-  useRejectMatch: () => ({ mutate: spies.reject, isPending: false }),
-  useResetMatch: () => ({ mutate: spies.reset, isPending: false }),
+  useLinkDealer: () => ({ mutate: spies.confirm, isPending: false }),
+  useRejectParty: () => ({ mutate: spies.reject, isPending: false }),
+  useResetDealer: () => ({ mutate: spies.reset, isPending: false }),
 }));
 vi.mock("@/utils/exportXls", () => ({
   exportFolderAnalysisXls: spies.exportXls,
@@ -276,27 +277,44 @@ describe("Folder Sales Analysis page", () => {
     ]);
   });
 
-  it("lets the admin confirm or reject a suggested match", () => {
+  it("lets the admin confirm or reject a suggested dealer link", () => {
     render(<FolderSalesAnalysis />);
-    fireEvent.click(screen.getByRole("tab", { name: /Name matches/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Dealers/ }));
     const row = screen.getByText("Sharma Sunmica").closest("tr")!;
+    expect(within(row).getByText("D0003")).toBeTruthy();
     expect(within(row).getByText("72%")).toBeTruthy();
     fireEvent.click(within(row).getByRole("button", { name: /Confirm/ }));
     expect(spies.confirm).toHaveBeenCalledWith({
-      retailer: "Sharma Sunmica",
+      dealer_id: 3,
       party_name: "Sharma Laminates",
     });
     fireEvent.click(within(row).getByRole("button", { name: /Reject/ }));
     expect(spies.reject).toHaveBeenCalledWith({
-      retailer: "Sharma Sunmica",
+      dealer_id: 3,
       party_name: "Sharma Laminates",
     });
   });
 
-  it("explains an empty folder log", () => {
+  it("finds dealers by ref ID and offers unlink on linked ones", () => {
+    render(<FolderSalesAnalysis />);
+    fireEvent.click(screen.getByRole("tab", { name: /Dealers/ }));
+    fireEvent.click(screen.getByText(/^All \(/));
+    fireEvent.change(screen.getByLabelText("Search dealers"), {
+      target: { value: "d0002" },
+    });
+    expect(screen.queryByText("Sharma Sunmica")).toBeNull();
+    const row = screen.getByText("Ply-Planet Indore").closest("tr")!;
+    fireEvent.click(within(row).getByRole("button", { name: /Unlink/ }));
+    expect(spies.reject).toHaveBeenCalledWith({
+      dealer_id: 2,
+      party_name: "Ply Planet",
+    });
+  });
+
+  it("explains an empty dealer list", () => {
     state.data = { ...DATA, folders: [], matches: [] };
     render(<FolderSalesAnalysis />);
-    fireEvent.click(screen.getByRole("tab", { name: /Name matches/ }));
-    expect(screen.getByText(/No folders have been sent yet/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Dealers/ }));
+    expect(screen.getByText(/No dealers yet/)).toBeTruthy();
   });
 });

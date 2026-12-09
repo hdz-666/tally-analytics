@@ -3,8 +3,8 @@ import { message } from "antd";
 import { isAxiosError } from "axios";
 import { folderAnalysisApi } from "@/services/folderAnalysisApi";
 import type {
+  DealerDecision,
   FolderAnalysisFilters,
-  MatchDecision,
 } from "@/models/folderAnalysis";
 
 const errorDetail = (err: unknown, fallback: string) => {
@@ -18,7 +18,7 @@ export const useFolderAnalysis = (params?: FolderAnalysisFilters) =>
     queryFn: () => folderAnalysisApi.get(params),
   });
 
-// A decision changes which folders count towards a party, so refetch.
+// A link changes which folders count towards a party, so refetch.
 const useMatchMutation = <T>(
   mutationFn: (v: T) => Promise<void>,
   success: string,
@@ -35,23 +35,23 @@ const useMatchMutation = <T>(
   });
 };
 
-export const useConfirmMatch = () =>
+export const useLinkDealer = () =>
   useMatchMutation(
-    (d: MatchDecision) => folderAnalysisApi.confirm(d),
-    "Match saved",
-    "Could not save the match.",
+    (d: DealerDecision) => folderAnalysisApi.link(d),
+    "Dealer linked",
+    "Could not link the dealer.",
   );
 
-export const useRejectMatch = () =>
+export const useRejectParty = () =>
   useMatchMutation(
-    (d: MatchDecision) => folderAnalysisApi.reject(d),
+    (d: DealerDecision) => folderAnalysisApi.reject(d),
     "Match rejected",
     "Could not reject the match.",
   );
 
-export const useResetMatch = () =>
+export const useResetDealer = () =>
   useMatchMutation(
-    (retailer: string) => folderAnalysisApi.reset(retailer),
-    "Match reset",
-    "Could not reset the match.",
+    (dealerId: number) => folderAnalysisApi.reset(dealerId),
+    "Link reset",
+    "Could not reset the link.",
   );

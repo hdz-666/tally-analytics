@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Empty,
+  Input,
   Popconfirm,
   Segmented,
   Select,
@@ -13,67 +14,87 @@ import {
   Typography,
 } from "antd";
 import type { TableProps } from "antd";
-import { CheckOutlined, CloseOutlined, UndoOutlined } from "@ant-design/icons";
-import type { MatchStatus, RetailerMatch } from "@/models/folderAnalysis";
-import { useClients } from "@/viewmodels/useOrderBook";
 import {
-  useConfirmMatch,
-  useRejectMatch,
-  useResetMatch,
+  CheckOutlined,
+  CloseOutlined,
+  SearchOutlined,
+  UndoOutlined,
+} from "@ant-design/icons";
+import type { DealerMatch, MatchStatus } from "@/models/folderAnalysis";
+import {
+  useLinkDealer,
+  useRejectParty,
+  useResetDealer,
 } from "@/viewmodels/useFolderAnalysis";
 import { sizeablePagination } from "@/lib/pagination";
 
 const { Text } = Typography;
 
-const MATCH_STATUS: Record<
-  MatchStatus,
-  { label: string; color: string }
-> = {
-  exact: { label: "Exact name", color: "green" },
-  confirmed: { label: "Confirmed", color: "green" },
+const MATCH_STATUS: Record<MatchStatus, { label: string; color: string }> = {
+  confirmed: { label: "Linked", color: "green" },
+  exact: { label: "Same name", color: "green" },
   suggested: { label: "To review", color: "orange" },
-  unmatched: { label: "No match", color: "default" },
+  unmatched: { label: "Not in Tally", color: "default" },
 };
 
 type View = "review" | "linked" | "unmatched" | "all";
 
+const isLinked = (m: DealerMatch) =>
+  m.status === "exact" || m.status === "confirmed";
+
 const confidenceColor = (c: number) =>
   c >= 90 ? "green" : c >= 75 ? "gold" : "orange";
 
-/** Confirm, reject or pick the Tally party behind each folder retailer name. */
-export default function MatchReview({
+/**
+ * Every dealer folders go to, by ref ID, and the Tally ledger it's linked
+ * to. The link is loose: a dealer can wait here unlinked until their
+ * ledger is created in Tally, and be linked (or relinked) at any time.
+ */
+export default function DealerLinks({
   matches,
+  parties,
   loading,
 }: {
-  matches: RetailerMatch[];
+  matches: DealerMatch[];
+  parties: string[];
   loading: boolean;
 }) {
   const toReview = matches.filter((m) => m.status === "suggested").length;
   const [view, setView] = useState<View>(toReview ? "review" : "all");
-  const { data: clients = [] } = useClients();
-  const confirm = useConfirmMatch();
-  const reject = useRejectMatch();
-  const reset = useResetMatch();
-  const busy = confirm.isPending || reject.isPending || reset.isPending;
+  const [search, setSearch] = useState("");
+  const link = useLinkDealer();
+  const reject = useRejectParty();
+  const reset = useResetDealer();
+  const busy = link.isPending || reject.isPending || reset.isPending;
 
   const partyOptions = useMemo(
-    () => clients.map((c) => ({ value: c.name, label: c.name })),
-    [clients],
+    () => parties.map((p) => ({ value: p, label: p })),
+    [parties],
   );
 
-  const shown = matches.filter((m) =>
-    view === "all"
-      ? true
-      : view === "review"
-        ? m.status === "suggested"
-        : view === "linked"
-          ? m.status === "exact" || m.status === "confirmed"
-          : m.status === "unmatched",
+  const q = search.trim().toLowerCase();
+  const shown = matches.filter(
+    (m) =>
+      (view === "all" ||
+        (view === "review" && m.status === "suggested") ||
+        (view === "linked" && isLinked(m)) ||
+        (view === "unmatched" && m.status === "unmatched")) &&
+      (!q ||
+        [m.ref_id, m.retailer, m.location ?? "", m.party_name ?? ""].some(
+          (s) => s.toLowerCase().includes(q),
+        )),
   );
 
-  const columns: TableProps<RetailerMatch>["columns"] = [
+  const columns: TableProps<DealerMatch>["columns"] = [
     {
-      title: "Retailer (folder records)",
+      title: "Ref ID",
+      dataIndex: "ref_id",
+      width: 90,
+      sorter: (a, b) => a.dealer_id - b.dealer_id,
+      render: (r: string) => <Text code>{r}</Text>,
+    },
+    {
+      title: "Dealer",
       dataIndex: "retailer",
       sorter: (a, b) => a.retailer.localeCompare(b.retailer),
       render: (r: string, m) => (
@@ -91,22 +112,22 @@ export default function MatchReview({
       ),
     },
     {
-      title: "Tally party",
+      title: "Tally ledger",
       dataIndex: "party_name",
       render: (p: string | null, m) => (
         <Select
           showSearch
           allowClear={false}
-          placeholder="Pick the Tally party"
+          placeholder="Link to a Tally ledger"
           value={p ?? undefined}
           options={partyOptions.filter((o) => !m.rejected.includes(o.value))}
           optionFilterProp="label"
           style={{ width: 300, maxWidth: "70vw" }}
           disabled={busy}
           onChange={(party: string) =>
-            confirm.mutate({ retailer: m.retailer, party_name: party })
+            link.mutate({ dealer_id: m.dealer_id, party_name: party })
           }
-          aria-label={`Tally party for ${m.retailer}`}
+          aria-label={`Tally ledger for ${m.ref_id} ${m.retailer}`}
         />
       ),
     },
@@ -151,8 +172,8 @@ export default function MatchReview({
               icon={<CheckOutlined />}
               disabled={busy}
               onClick={() =>
-                confirm.mutate({
-                  retailer: m.retailer,
+                link.mutate({
+                  dealer_id: m.dealer_id,
                   party_name: m.party_name!,
                 })
               }
@@ -168,19 +189,19 @@ export default function MatchReview({
               disabled={busy}
               onClick={() =>
                 reject.mutate({
-                  retailer: m.retailer,
+                  dealer_id: m.dealer_id,
                   party_name: m.party_name!,
                 })
               }
             >
-              Reject
+              {m.status === "suggested" ? "Reject" : "Unlink"}
             </Button>
           )}
           {(m.status === "confirmed" || m.rejected.length > 0) && (
             <Popconfirm
-              title="Forget every decision for this retailer?"
+              title="Forget the link and every rejection for this dealer?"
               okText="Reset"
-              onConfirm={() => reset.mutate(m.retailer)}
+              onConfirm={() => reset.mutate(m.dealer_id)}
             >
               <Button
                 size="small"
@@ -203,29 +224,40 @@ export default function MatchReview({
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="Folder records name the retailer as typed, so each name is matched to a Tally party."
-        description="Exact names link automatically. Close names wait here until you confirm them; only linked names count in the folder columns. Pick a different party from the list to override a match."
+        message="Each dealer (name + town) gets a ref ID and is linked to a Tally ledger separately."
+        description="A dealer sent folders before they're in Tally stays here unlinked — link them once their ledger exists. Same names link automatically; close names wait for you to confirm. Only linked dealers count in the folder columns."
       />
-      <div style={{ overflowX: "auto", marginBottom: 12 }}>
-        <Segmented<View>
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "review", label: `To review (${toReview})` },
-            {
-              value: "linked",
-              label: `Linked (${matches.filter((m) => m.status === "exact" || m.status === "confirmed").length})`,
-            },
-            {
-              value: "unmatched",
-              label: `No match (${matches.filter((m) => m.status === "unmatched").length})`,
-            },
-            { value: "all", label: `All (${matches.length})` },
-          ]}
+      <Space wrap style={{ marginBottom: 12 }}>
+        <div style={{ overflowX: "auto", maxWidth: "100%" }}>
+          <Segmented<View>
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "review", label: `To review (${toReview})` },
+              {
+                value: "linked",
+                label: `Linked (${matches.filter(isLinked).length})`,
+              },
+              {
+                value: "unmatched",
+                label: `Not in Tally (${matches.filter((m) => m.status === "unmatched").length})`,
+              },
+              { value: "all", label: `All (${matches.length})` },
+            ]}
+          />
+        </div>
+        <Input
+          allowClear
+          prefix={<SearchOutlined />}
+          placeholder="Search ref ID, dealer, town or ledger…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={{ width: 300, maxWidth: "80vw" }}
+          aria-label="Search dealers"
         />
-      </div>
-      <Table<RetailerMatch>
-        rowKey="retailer"
+      </Space>
+      <Table<DealerMatch>
+        rowKey="dealer_id"
         size="middle"
         loading={loading}
         columns={columns}
@@ -238,7 +270,7 @@ export default function MatchReview({
               description={
                 matches.length
                   ? "Nothing here"
-                  : "No folders have been sent yet. Names appear here once the Folder Order Book has sent records."
+                  : "No dealers yet. A dealer is added the first time a folder is recorded for them in the Folder Order Book."
               }
             />
           ),
