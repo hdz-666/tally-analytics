@@ -17,9 +17,9 @@ export interface RateDiff {
   amount: number;
 }
 
-/** Everything sent (all time) under one retailer name and catalog. */
+/** Everything sent (all time) to one dealer from one catalog. */
 export interface FolderSends {
-  retailer: string;
+  dealer_id: number;
   catalog_name: string;
   stock_group: string | null;
   folders: number;
@@ -29,23 +29,27 @@ export interface FolderSends {
 }
 
 /**
- * exact     — same name as a Tally party; linked automatically
- * confirmed — an admin confirmed the party
+ * confirmed — an admin linked the dealer to this ledger
+ * exact     — same name as a Tally ledger; linked automatically
  * suggested — best fuzzy match, waiting for review (not linked)
  * unmatched — nothing close enough
  */
 export type MatchStatus = "exact" | "confirmed" | "suggested" | "unmatched";
 
-export interface RetailerMatch {
+/** A dealer (name + town, ref ID like D0042) and its Tally ledger link. */
+export interface DealerMatch {
+  dealer_id: number;
+  ref_id: string;
+  /** The dealer's name, as on its folder records. */
   retailer: string;
   location: string | null;
   party_name: string | null;
   /** 0–100 */
   confidence: number | null;
   status: MatchStatus;
-  /** Folder records under this retailer name. */
+  /** Folder records sent to this dealer. */
   records: number;
-  /** Parties already rejected for this retailer. */
+  /** Ledgers already rejected for this dealer. */
   rejected: string[];
 }
 
@@ -53,7 +57,9 @@ export interface FolderAnalysis {
   sales: PartyGroupSales[];
   rate_diffs: RateDiff[];
   folders: FolderSends[];
-  matches: RetailerMatch[];
+  matches: DealerMatch[];
+  /** Tally customer ledgers a dealer can be linked to. */
+  parties: string[];
 }
 
 export interface FolderAnalysisFilters {
@@ -61,7 +67,7 @@ export interface FolderAnalysisFilters {
   to_date?: string;
 }
 
-export interface MatchDecision {
-  retailer: string;
+export interface DealerDecision {
+  dealer_id: number;
   party_name: string;
 }
