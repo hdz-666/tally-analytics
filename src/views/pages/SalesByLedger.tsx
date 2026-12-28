@@ -13,7 +13,6 @@ import {
   Space,
   Statistic,
   Table,
-  TreeSelect,
   Typography,
 } from "antd";
 import type { TableProps } from "antd";
@@ -24,10 +23,10 @@ import { useLedgerInvoices, useLedgerSales, useSalesByGroup } from "@/viewmodels
 import { useStockGroups } from "@/viewmodels/useStock";
 import { currentFiscalYear, rangePresets } from "@/lib/fiscalYear";
 import { inr } from "@/lib/format";
-import { getDescendantGroups } from "@/lib/stockGroups";
+import { scopeOf } from "@/lib/stockGroups";
 import type { LedgerFilters, LedgerInvoiceLine, LedgerSales } from "@/models/sales";
 import SalesTrendChart from "@/views/components/charts/SalesTrendChart";
-import { groupTreeData } from "@/views/components/filters/PeriodFilterBar";
+import CategorySelect from "@/views/components/filters/CategorySelect";
 
 const { Text } = Typography;
 
@@ -157,14 +156,11 @@ export default function SalesByLedger() {
   const selected = params.get("ledger");
 
   const [search, setSearch] = useState("");
-  const [selectedGroup, setSelectedGroup] = useState<string | undefined>();
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
   const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(currentFiscalYear);
 
   const { data: groups = [] } = useStockGroups();
-  const descendants = useMemo(
-    () => (selectedGroup ? getDescendantGroups(groups, selectedGroup) : null),
-    [groups, selectedGroup],
-  );
+  const descendants = useMemo(() => scopeOf(groups, selectedGroups), [groups, selectedGroups]);
 
   const filters = useMemo<LedgerFilters>(
     () => ({
@@ -244,17 +240,7 @@ export default function SalesByLedger() {
         }
         extra={
           <Space wrap>
-            <TreeSelect
-              treeDataSimpleMode
-              allowClear
-              showSearch
-              placeholder="All categories"
-              style={{ width: 220 }}
-              treeData={groupTreeData(groups)}
-              value={selectedGroup}
-              onChange={setSelectedGroup}
-              treeNodeFilterProp="title"
-            />
+            <CategorySelect groups={groups} value={selectedGroups} onChange={setSelectedGroups} />
             <DatePicker.RangePicker
               picker="month"
               presets={rangePresets()}

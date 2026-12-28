@@ -107,6 +107,47 @@
   overflow: hidden;
 }
 
+/* A party's merged orders: one line per catalog. */
+.slip-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(1mm * var(--slip-scale));
+}
+
+.slip-lines li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2mm;
+  border-bottom: 0.2mm dotted #bbb;
+  padding-bottom: 0.6mm;
+}
+
+.slip-line-catalog {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slip-line-notes {
+  font-weight: 400;
+  font-style: italic;
+}
+
+.slip-line-qty {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.slip-line-qty strong {
+  font-size: 1.3em;
+}
+
 .slip-sign {
   flex-shrink: 0;
   display: flex;

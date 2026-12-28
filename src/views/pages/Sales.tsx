@@ -1,6 +1,6 @@
 import { BRAND } from "@/lib/theme";
 import { useState, useMemo } from "react";
-import { Button, Card, Row, Col, DatePicker, Space, TreeSelect, Statistic, Tooltip } from "antd";
+import { Button, Card, Row, Col, DatePicker, Space, Statistic, Tooltip } from "antd";
 import { ArrowUpOutlined, ArrowDownOutlined, UnorderedListOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router";
 import dayjs from "dayjs";
@@ -10,14 +10,15 @@ import { useSalesByGroup, useMonthlySales } from "@/viewmodels/useSales";
 import { currentFiscalYear, rangePresets } from "@/lib/fiscalYear";
 import { inr, inrAxis } from "@/lib/format";
 import { useStockGroups } from "@/viewmodels/useStock";
-import { getDescendantGroups } from "@/lib/stockGroups";
+import { categoryLabel, scopeOf } from "@/lib/stockGroups";
 import SalesTrendChart from "@/views/components/charts/SalesTrendChart";
+import CategorySelect from "@/views/components/filters/CategorySelect";
 
 const fmt = inr;
 
 export default function Sales() {
   const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(currentFiscalYear);
-  const [selectedGroup, setSelectedGroup] = useState<string | undefined>();
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
   const navigate = useNavigate();
 
   const { data: groups = [] } = useStockGroups();
@@ -35,8 +36,8 @@ export default function Sales() {
 
   // Descendant groups for client-side filtering
   const descendantGroups = useMemo(
-    () => (selectedGroup ? getDescendantGroups(groups, selectedGroup) : null),
-    [groups, selectedGroup]
+    () => scopeOf(groups, selectedGroups),
+    [groups, selectedGroups]
   );
 
   const filteredGroupSales = useMemo(
@@ -201,26 +202,9 @@ export default function Sales() {
     [top30]
   );
 
-  const treeData = groups.map((g) => ({
-    id: g.name,
-    pId: g.parent ?? null,
-    title: g.name,
-    value: g.name,
-  }));
-
   const filters = (
     <Space wrap>
-      <TreeSelect
-        treeDataSimpleMode
-        allowClear
-        showSearch
-        placeholder="All categories"
-        style={{ width: 220 }}
-        treeData={treeData}
-        value={selectedGroup}
-        onChange={setSelectedGroup}
-        treeNodeFilterProp="title"
-      />
+      <CategorySelect groups={groups} value={selectedGroups} onChange={setSelectedGroups} />
       <DatePicker.RangePicker
         picker="month"
         presets={rangePresets()}
@@ -246,7 +230,7 @@ export default function Sales() {
           <Card>
             <Statistic
               title={
-                selectedGroup ? `Total Sales — ${selectedGroup}` : "Total Sales"
+                selectedGroups.length ? `Total Sales — ${categoryLabel(selectedGroups)}` : "Total Sales"
               }
               value={fmt(kpis.totalAmount)}
             />

@@ -18,6 +18,7 @@ import { usePeriodFilters } from "@/viewmodels/usePeriodFilters";
 import { useFolderAnalysis } from "@/viewmodels/useFolderAnalysis";
 import { buildFolderAnalysis, type PartyRow } from "@/lib/folderAnalysis";
 import { sizeablePagination } from "@/lib/pagination";
+import { categoryLabel } from "@/lib/stockGroups";
 import { inr } from "@/lib/format";
 import { exportFolderAnalysisXls } from "@/utils/exportXls";
 import PeriodFilterBar from "@/views/components/filters/PeriodFilterBar";
@@ -34,8 +35,9 @@ const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 
 export default function FolderSalesAnalysis() {
-  const { dateRange, setDateRange, category, setCategory, groups, filters } =
+  const { dateRange, setDateRange, categories, setCategories, groups, filters } =
     usePeriodFilters();
+  const picked = categories.length ? categoryLabel(categories) : null;
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("parties");
 
@@ -50,9 +52,9 @@ export default function FolderSalesAnalysis() {
   const view = useMemo(
     () =>
       data
-        ? buildFolderAnalysis(data, groups, category)
-        : { columns: [], rows: [], showRateDiff: !category },
-    [data, groups, category],
+        ? buildFolderAnalysis(data, groups, categories)
+        : { columns: [], rows: [], showRateDiff: !categories.length },
+    [data, groups, categories],
   );
 
   const q = search.trim().toLowerCase();
@@ -182,8 +184,8 @@ export default function FolderSalesAnalysis() {
         extra={
           <PeriodFilterBar
             groups={groups}
-            category={category}
-            onCategory={setCategory}
+            categories={categories}
+            onCategories={setCategories}
             dateRange={dateRange}
             onDateRange={setDateRange}
           />
@@ -230,7 +232,7 @@ export default function FolderSalesAnalysis() {
                       onClick={() =>
                         exportFolderAnalysisXls(
                           { ...view, rows },
-                          [category ?? "all", periodLabel].join(" "),
+                          [picked ?? "all", periodLabel].join(" "),
                         )
                       }
                     >
@@ -243,8 +245,12 @@ export default function FolderSalesAnalysis() {
                   >
                     Net sales = sales − returns (credit notes), before GST,{" "}
                     {periodLabel}.{" "}
-                    {category
-                      ? `Columns are the groups under ${category}; folder counts are for its catalogs. Rate differences have no items, so they're left out here.`
+                    {categories.length
+                      ? `${
+                          categories.length === 1
+                            ? `Columns are the groups under ${categories[0]}`
+                            : "One column for each picked category"
+                        }; folder counts are for their catalogs. Rate differences have no items, so they're left out here.`
                       : "Each column adds up its sub-groups. Folders and boxes are all-time."}
                   </Text>
                   <Table<PartyRow>

@@ -20,5 +20,8 @@ describe("format", () => {
     expect(units(477.4368)).toBe("478");
     expect(units(1.5)).toBe("2");
     expect(units(1088)).toBe("1,088");
+    expect(units(191.2487)).toBe("192");
+    expect(units(4.0000000001)).toBe("4"); // float noise doesn't add a unit
+    expect(units(0)).toBe("0");
   });
 });

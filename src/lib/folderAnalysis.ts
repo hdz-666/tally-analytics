@@ -1,6 +1,6 @@
 import type { StockGroup } from "@/models/stock";
 import { CASH_PARTY, type FolderAnalysis } from "@/models/folderAnalysis";
-import { getDescendantGroups } from "@/lib/stockGroups";
+import { getDescendantsOfAll } from "@/lib/stockGroups";
 
 export const UNCATEGORISED = "Uncategorised";
 
@@ -29,38 +29,44 @@ export interface FolderAnalysisView {
   showRateDiff: boolean;
 }
 
+const asList = (c?: string | string[]) => (c === undefined ? [] : Array.isArray(c) ? c : [c]);
+
 /**
- * The stock-group columns: the 12-ish top-level groups by default, or the
- * picked category's direct children (the category itself if it has none).
+ * The stock-group columns: the 12-ish top-level groups by default; one
+ * picked category's direct children (the category itself if it has none);
+ * or, with several picked, one column for each picked category.
  */
 export function groupColumns(
   groups: StockGroup[],
-  category?: string,
+  categories?: string | string[],
 ): string[] {
-  if (category) {
+  const picked = asList(categories);
+  const byName = (a: string, b: string) => a.localeCompare(b);
+  if (picked.length === 1) {
     const children = groups
-      .filter((g) => g.parent === category)
+      .filter((g) => g.parent === picked[0])
       .map((g) => g.name);
-    return children.length
-      ? children.sort((a, b) => a.localeCompare(b))
-      : [category];
+    return children.length ? children.sort(byName) : [picked[0]];
   }
+  if (picked.length > 1) return [...picked].sort(byName);
   return groups
     .filter((g) => !g.parent)
     .map((g) => g.name)
-    .sort((a, b) => a.localeCompare(b));
+    .sort(byName);
 }
 
 /** Rolls each party's leaf-group sales up into the visible columns. */
 export function buildFolderAnalysis(
   data: FolderAnalysis,
   groups: StockGroup[],
-  category?: string,
+  categories?: string | string[],
 ): FolderAnalysisView {
+  const picked = asList(categories);
+  const category = picked.length > 0;
   const parentOf = new Map(groups.map((g) => [g.name, g.parent ?? null]));
-  const columns = groupColumns(groups, category);
+  const columns = groupColumns(groups, picked);
   const columnSet = new Set(columns);
-  const inScope = category ? getDescendantGroups(groups, category) : null;
+  const inScope = category ? getDescendantsOfAll(groups, picked) : null;
 
   // Walk up the tree until we reach a visible column.
   const columnCache = new Map<string | null, string | null>();

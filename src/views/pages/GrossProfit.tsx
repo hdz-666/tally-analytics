@@ -1,14 +1,15 @@
 import { useMemo, useState } from "react";
-import { Alert, Button, Card, Col, Input, Row, Space, Statistic, Table, Tabs, TreeSelect, Typography } from "antd";
+import { Alert, Button, Card, Col, Input, Row, Space, Statistic, Table, Tabs, Typography } from "antd";
 import type { TableProps } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 import { useProfitReport } from "@/viewmodels/useProfit";
 import { usePeriodFilters } from "@/viewmodels/usePeriodFilters";
 import { inr } from "@/lib/format";
 import { sizeablePagination } from "@/lib/pagination";
-import { getDescendantGroups } from "@/lib/stockGroups";
+import { getDescendantsOfAll } from "@/lib/stockGroups";
 import type { ProductProfit } from "@/models/profit";
-import PeriodFilterBar, { groupTreeData } from "@/views/components/filters/PeriodFilterBar";
+import PeriodFilterBar from "@/views/components/filters/PeriodFilterBar";
+import CategorySelect from "@/views/components/filters/CategorySelect";
 import ProductProfitTable, { MarginText } from "@/views/components/profit/ProductProfitTable";
 import MonthlyProfit from "@/views/components/profit/MonthlyProfit";
 import ProfitSettings, { type CostPriceDraft } from "@/views/components/profit/ProfitSettings";
@@ -60,13 +61,13 @@ const pctOf = (part: number, whole: number) => (whole ? (part / whole) * 100 : n
 const UNCATEGORISED = "Uncategorised";
 
 export default function GrossProfit() {
-  const { dateRange, setDateRange, category, setCategory, groups, filters } = usePeriodFilters();
+  const { dateRange, setDateRange, categories: picked, setCategories, groups, filters } = usePeriodFilters();
   const { data, isLoading, isError } = useProfitReport(filters);
   const [tab, setTab] = useState("products");
   const [search, setSearch] = useState("");
-  // Products tab drill-down: a category and everything nested under it.
+  // Products tab drill-down: categories and everything nested under them.
   // Separate from the page-level filter, which reloads the whole report.
-  const [productCategory, setProductCategory] = useState<string | undefined>();
+  const [productCategories, setProductCategories] = useState<string[]>([]);
   const [costDraft, setCostDraft] = useState<CostPriceDraft | null>(null);
 
   const products = useMemo(() => data?.products ?? [], [data]);
@@ -74,7 +75,7 @@ export default function GrossProfit() {
   const categories = useMemo(() => byCategory(products), [products]);
   // A category view leaves out fixed overheads and loans (company-wide);
   // % of sales overheads and interest still apply.
-  const categoryView = !!category;
+  const categoryView = picked.length > 0;
 
   const sum = (k: "sales" | "costed_sales" | "cogs" | "direct_costs" | "gross_profit" | "overheads" | "loan_interest" | "net_profit") =>
     monthly.reduce((t, r) => t + r[k], 0);
@@ -82,25 +83,21 @@ export default function GrossProfit() {
   const uncostedSales = uncosted.reduce((t, p) => t + p.sales, 0);
   const gp = sum("gross_profit");
 
+  const wantUncategorised = productCategories.includes(UNCATEGORISED);
   const productGroups = useMemo(
-    () =>
-      productCategory && productCategory !== UNCATEGORISED
-        ? getDescendantGroups(groups, productCategory)
-        : null,
-    [groups, productCategory],
+    () => getDescendantsOfAll(groups, productCategories.filter((c) => c !== UNCATEGORISED)),
+    [groups, productCategories],
   );
   const q = search.trim().toLowerCase();
   const shown = useMemo(
     () =>
       products.filter(
         (p) =>
-          (!productCategory ||
-            (productCategory === UNCATEGORISED
-              ? !p.stock_group
-              : !!p.stock_group && productGroups!.has(p.stock_group))) &&
+          (!productCategories.length ||
+            (p.stock_group ? productGroups.has(p.stock_group) : wantUncategorised)) &&
           (!q || p.item.toLowerCase().includes(q) || !!p.stock_group?.toLowerCase().includes(q)),
       ),
-    [products, productCategory, productGroups, q],
+    [products, productCategories, productGroups, wantUncategorised, q],
   );
   const shownTotals = useMemo(() => {
     const t = { sales: 0, costed: 0, gp: 0 };
@@ -115,7 +112,7 @@ export default function GrossProfit() {
   }, [shown]);
 
   const drillInto = (group: string) => {
-    setProductCategory(group);
+    setProductCategories([group]);
     setSearch("");
     setTab("products");
   };
@@ -167,8 +164,8 @@ export default function GrossProfit() {
         extra={
           <PeriodFilterBar
             groups={groups}
-            category={category}
-            onCategory={setCategory}
+            categories={picked}
+            onCategories={setCategories}
             dateRange={dateRange}
             onDateRange={setDateRange}
           />
@@ -229,28 +226,20 @@ export default function GrossProfit() {
                       style={{ width: 280 }}
                       aria-label="Search products"
                     />
-                    <TreeSelect
-                      treeDataSimpleMode
-                      allowClear
-                      showSearch
-                      placeholder="All categories"
+                    <CategorySelect
+                      groups={groups}
+                      value={productCategories}
+                      onChange={setProductCategories}
+                      extraNodes={[{ id: UNCATEGORISED, pId: null, title: UNCATEGORISED, value: UNCATEGORISED }]}
                       style={{ width: 280 }}
-                      popupMatchSelectWidth={false}
-                      treeData={[
-                        ...groupTreeData(groups),
-                        { id: UNCATEGORISED, pId: null, title: UNCATEGORISED, value: UNCATEGORISED },
-                      ]}
-                      value={productCategory}
-                      onChange={setProductCategory}
-                      treeNodeFilterProp="title"
-                      aria-label="Product category"
+                      ariaLabel="Product category"
                     />
                   </Space>
-                  {(productCategory || q) && (
+                  {(productCategories.length > 0 || q) && (
                     <Text type="secondary" style={{ display: "block", marginBottom: 12 }}>
                       {shown.length} products · Sales {inr(shownTotals.sales)} · Gross profit {inr(shownTotals.gp)}{" "}
                       (<MarginText value={pctOf(shownTotals.gp, shownTotals.costed)} />)
-                      {productCategory && productCategory !== UNCATEGORISED && " — includes sub-categories"}
+                      {productGroups.size > 0 && " — includes sub-categories"}
                     </Text>
                   )}
                   <ProductProfitTable data={shown} loading={isLoading} onSetCost={setCost} />
