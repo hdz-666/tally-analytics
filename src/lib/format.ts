@@ -16,5 +16,8 @@ export const inrAxis = (v: number) => {
   return grouped.format(v);
 };
 
-/** Whole units for stock quantities (forecasts come back fractional). */
-export const units = (v: number) => grouped.format(Math.ceil(v));
+/** Whole units, rounded up: you can't order 191.2487 hinges. Used for stock,
+ *  reorder point and order qty on the Dashboard, Forecast page and XLS export. */
+export const units = (v: number) =>
+  // Rounded to 6 places first so float noise (4.0000001) doesn't add a unit.
+  grouped.format(Math.ceil(Math.round(Number(v ?? 0) * 1e6) / 1e6));

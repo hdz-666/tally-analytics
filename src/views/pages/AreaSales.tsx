@@ -1,6 +1,6 @@
 import { BRAND, brandShade } from "@/lib/theme";
 import { useEffect, useMemo, useState } from "react";
-import { Card, Row, Col, DatePicker, Select, Space, Table, TreeSelect, Typography, Tag } from "antd";
+import { Card, Row, Col, DatePicker, Select, Space, Table, Typography, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { Dayjs } from "dayjs";
 import { currentFiscalYear, rangePresets } from "@/lib/fiscalYear";
@@ -16,7 +16,8 @@ import {
   useAreaPincodes,
 } from "@/viewmodels/useSalesArea";
 import { useStockItems, useStockGroups } from "@/viewmodels/useStock";
-import type { StockGroup } from "@/models/stock";
+import { scopeOf } from "@/lib/stockGroups";
+import CategorySelect from "@/views/components/filters/CategorySelect";
 import type {
   AreaSales as AreaSalesRow,
   AreaClient,
@@ -56,21 +57,6 @@ interface MapPoint {
   client_count: number;
   confidence: AreaSalesRow["resolution_level"];
   kind: "pincode" | "residual";
-}
-
-function getDescendantGroups(groups: StockGroup[], root: string): Set<string> {
-  const set = new Set<string>([root]);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const g of groups) {
-      if (g.parent && set.has(g.parent) && !set.has(g.name)) {
-        set.add(g.name);
-        grew = true;
-      }
-    }
-  }
-  return set;
 }
 
 // Recenters/zooms the map when the sales team picks a specific city — a plain
@@ -196,7 +182,7 @@ function AreaPincodesTable({ area, dateParams }: { area: string; dateParams: Fil
 export default function AreaSales() {
   const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(currentFiscalYear);
   const [selectedItem, setSelectedItem] = useState<string | undefined>();
-  const [selectedGroup, setSelectedGroup] = useState<string | undefined>();
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
   const [selectedPincode, setSelectedPincode] = useState<string | undefined>();
   const [selectedArea, setSelectedArea] = useState<string | undefined>();
 
@@ -207,8 +193,8 @@ export default function AreaSales() {
   // picking "Plywood" also includes every sub-grade under it) — same pattern
   // as the category filter on the Sales page.
   const descendantGroups = useMemo(
-    () => (selectedGroup ? getDescendantGroups(stockGroups, selectedGroup) : null),
-    [stockGroups, selectedGroup],
+    () => scopeOf(stockGroups, selectedGroups),
+    [stockGroups, selectedGroups],
   );
 
   const dateParams = useMemo(() => {
@@ -420,13 +406,6 @@ export default function AreaSales() {
     },
   ];
 
-  const groupTreeData = stockGroups.map((g) => ({
-    id: g.name,
-    pId: g.parent ?? null,
-    title: g.name,
-    value: g.name,
-  }));
-
   const filters = (
     <Space wrap>
       <Select
@@ -449,17 +428,7 @@ export default function AreaSales() {
         options={pincodeOptions}
         optionFilterProp="label"
       />
-      <TreeSelect
-        treeDataSimpleMode
-        allowClear
-        showSearch
-        placeholder="All categories"
-        style={{ width: 220 }}
-        treeData={groupTreeData}
-        value={selectedGroup}
-        onChange={setSelectedGroup}
-        treeNodeFilterProp="title"
-      />
+      <CategorySelect groups={stockGroups} value={selectedGroups} onChange={setSelectedGroups} />
       <Select
         allowClear
         showSearch

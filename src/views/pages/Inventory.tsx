@@ -2,10 +2,12 @@ import type { TableProps, GetProp } from "antd";
 import type { SorterResult } from "antd/es/table/interface";
 import type { StockItem } from "@/models/stock";
 
-import { useState } from "react";
-import { Card, Tag, TreeSelect, Table, Tooltip, Space, Typography } from "antd";
+import { useMemo, useState } from "react";
+import { Card, Tag, Table, Tooltip, Space, Typography } from "antd";
 import { InfoCircleOutlined } from "@ant-design/icons";
 import { useStockItems, useStockGroups } from "@/viewmodels/useStock";
+import { scopeOf } from "@/lib/stockGroups";
+import CategorySelect from "@/views/components/filters/CategorySelect";
 
 const { Text } = Typography;
 
@@ -30,20 +32,19 @@ interface TableParams {
 }
 
 export default function Inventory() {
-  const [selectedGroup, setSelectedGroup] = useState<string | undefined>();
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
   const [tableParams, setTableParams] = useState<TableParams>({
     pagination: { current: 1, pageSize: 15 },
   });
 
   const { data: groups = [] } = useStockGroups();
-  const { data: items = [], isLoading } = useStockItems(selectedGroup);
-
-  const treeData = groups.map((g) => ({
-    id: g.name,
-    pId: g.parent ?? null,
-    title: g.name,
-    value: g.name,
-  }));
+  // All items once; several picked categories are filtered here.
+  const { data: allItems = [], isLoading } = useStockItems();
+  const scope = useMemo(() => scopeOf(groups, selectedGroups), [groups, selectedGroups]);
+  const items = useMemo(
+    () => (scope ? allItems.filter((i) => i.stock_group && scope.has(i.stock_group)) : allItems),
+    [allItems, scope],
+  );
 
   const handleTableChange: TableProps<StockItem>["onChange"] = (
     pagination,
@@ -84,16 +85,14 @@ export default function Inventory() {
       <Card
         title="Current Stock"
         extra={
-          <TreeSelect
-            treeDataSimpleMode
-            allowClear
-            showSearch
+          <CategorySelect
+            groups={groups}
+            value={selectedGroups}
+            onChange={(v) => {
+              setSelectedGroups(v);
+              setTableParams((p) => ({ ...p, pagination: { ...p.pagination, current: 1 } }));
+            }}
             placeholder="Filter by group"
-            style={{ width: 240 }}
-            treeData={treeData}
-            value={selectedGroup}
-            onChange={setSelectedGroup}
-            treeNodeFilterProp="title"
           />
         }
       >

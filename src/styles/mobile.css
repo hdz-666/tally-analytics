@@ -106,6 +106,15 @@
   }
 }
 
+/* Dropdown lists (category picker etc.) scroll with a finger, and the page
+   behind doesn't scroll instead once the list reaches its end. */
+.ant-select-dropdown .ant-select-tree-list-holder,
+.ant-select-dropdown .rc-virtual-list-holder {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
 /* Larger tap targets on touch screens. */
 @media (pointer: coarse) {
   .ant-btn-sm {

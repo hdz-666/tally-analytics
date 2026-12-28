@@ -1,4 +1,3 @@
-import type { StockGroup } from "@/models/stock";
 import type { TableProps, GetProp } from "antd";
 import type { SorterResult } from "antd/es/table/interface";
 
@@ -12,7 +11,6 @@ import {
   Table,
   Tag,
   Space,
-  TreeSelect,
   Tooltip,
   Typography,
 } from "antd";
@@ -37,6 +35,9 @@ import {
 import { useStockItems, useStockGroups } from "@/viewmodels/useStock";
 import ForecastChart from "@/views/components/charts/ForecastChart";
 import { ReorderAlert } from "@/models/forecast";
+import { units } from "@/lib/format";
+import { categoryLabel, scopeOf } from "@/lib/stockGroups";
+import CategorySelect from "@/views/components/filters/CategorySelect";
 const HORIZON_OPTIONS = [
   { label: "3 months", value: 3 },
   { label: "6 months", value: 6 },
@@ -54,30 +55,15 @@ interface TableParams {
   sortOrder?: SorterResult<any>["order"];
   filters?: Parameters<GetProp<TableProps, "onChange">>[1];
 }
-function getDescendantGroups(groups: StockGroup[], root: string): Set<string> {
-  const set = new Set<string>([root]);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const g of groups) {
-      if (g.parent && set.has(g.parent) && !set.has(g.name)) {
-        set.add(g.name);
-        grew = true;
-      }
-    }
-  }
-  return set;
-}
-
 export default function Forecast() {
-  const [selectedGroup, setSelectedGroup] = useState<string | undefined>();
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
   const [selectedItem, setSelectedItem] = useState<string | undefined>();
   const [horizonMonths, setHorizonMonths] = useState(6);
   const [tableParams, setTableParams] = useState<TableParams>({
     pagination: { current: 1, pageSize: 15 },
   });
   const { data: groups = [] } = useStockGroups();
-  const { data: stockItems = [] } = useStockItems(selectedGroup);
+  const { data: allStockItems = [] } = useStockItems();
   const { data: actual = [] } = useMonthlySales(
     { item: selectedItem },
     !!selectedItem,
@@ -86,27 +72,25 @@ export default function Forecast() {
   const { data: alerts = [] } = useReorderAlerts();
   const runForecast = useRunForecast();
 
-  // Reset selected item when group changes
+  // Reset selected item when the categories change
   useEffect(() => {
     setSelectedItem(undefined);
-  }, [selectedGroup]);
-
-  const treeData = groups.map((g) => ({
-    id: g.name,
-    pId: g.parent ?? null,
-    title: g.name,
-    value: g.name,
-  }));
+  }, [selectedGroups]);
 
   const itemForecast = forecast.filter((f) => f.item === selectedItem);
 
-  const itemOptions = stockItems.map((s) => ({ label: s.name, value: s.name }));
-
-  // Compute descendant group set for alert filtering
+  // The picked categories and everything under them; null = all.
   const descendantGroups = useMemo(
-    () => (selectedGroup ? getDescendantGroups(groups, selectedGroup) : null),
-    [groups, selectedGroup],
+    () => scopeOf(groups, selectedGroups),
+    [groups, selectedGroups],
   );
+  const groupLabel = selectedGroups.length ? categoryLabel(selectedGroups) : undefined;
+
+  const itemOptions = (
+    descendantGroups
+      ? allStockItems.filter((s) => s.stock_group && descendantGroups.has(s.stock_group))
+      : allStockItems
+  ).map((s) => ({ label: s.name, value: s.name }));
 
   const filteredAlerts = descendantGroups
     ? alerts.filter((a) => a.stock_group && descendantGroups.has(a.stock_group))
@@ -133,16 +117,11 @@ export default function Forecast() {
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col>
           <Space wrap>
-            <TreeSelect
-              treeDataSimpleMode
-              allowClear
-              showSearch
+            <CategorySelect
+              groups={groups}
+              value={selectedGroups}
+              onChange={setSelectedGroups}
               placeholder="Filter by group"
-              style={{ width: 220 }}
-              treeData={treeData}
-              value={selectedGroup}
-              onChange={setSelectedGroup}
-              treeNodeFilterProp="title"
             />
             <Select
               showSearch
@@ -171,7 +150,7 @@ export default function Forecast() {
               icon={<FileExcelOutlined />}
               disabled={filteredAlerts.length === 0}
               onClick={() =>
-                exportReorderAlertsXls(filteredAlerts, selectedGroup)
+                exportReorderAlertsXls(filteredAlerts, groupLabel)
               }
             >
               Export XLS for reorder
@@ -225,8 +204,8 @@ export default function Forecast() {
         <Col span={24}>
           <Card
             title={
-              selectedGroup
-                ? `Reorder Alerts — ${selectedGroup}`
+              groupLabel
+                ? `Reorder Alerts — ${groupLabel}`
                 : "All Reorder Alerts"
             }
           >
@@ -250,7 +229,7 @@ export default function Forecast() {
                   ),
                   dataIndex: "current_stock",
                   align: "right",
-                  render: (v: number) => Number(v ?? 0).toFixed(2),
+                  render: units,
                 },
                 {
                   title: (
@@ -261,7 +240,7 @@ export default function Forecast() {
                   ),
                   dataIndex: "reorder_point",
                   align: "right",
-                  render: (v: number) => Number(v ?? 0).toFixed(2),
+                  render: units,
                 },
                 {
                   title: (
@@ -272,7 +251,7 @@ export default function Forecast() {
                   ),
                   dataIndex: "reorder_qty",
                   align: "right",
-                  render: (v: number) => Number(v ?? 0).toFixed(2),
+                  render: units,
                 },
                 {
                   title: "Status",

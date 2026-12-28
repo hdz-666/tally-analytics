@@ -9,14 +9,15 @@ import "@/styles/slips.css";
 
 const { Text } = Typography;
 
-/** Slips per A4 sheet → grid (columns × rows) and text scale. */
-export const LAYOUTS: Record<number, { cols: number; rows: number; scale: number }> = {
-  4: { cols: 2, rows: 2, scale: 1.6 },
-  6: { cols: 2, rows: 3, scale: 1.4 },
-  8: { cols: 2, rows: 4, scale: 1.12 },
-  10: { cols: 2, rows: 5, scale: 1.05 },
-  12: { cols: 3, rows: 4, scale: 0.95 },
-  16: { cols: 4, rows: 4, scale: 0.8 },
+/** Slips per A4 sheet → grid (columns × rows), text scale, and how many
+ *  catalog lines fit on one slip before a party's slip continues on the next. */
+export const LAYOUTS: Record<number, { cols: number; rows: number; scale: number; lines: number }> = {
+  4: { cols: 2, rows: 2, scale: 1.6, lines: 8 },
+  6: { cols: 2, rows: 3, scale: 1.4, lines: 6 },
+  8: { cols: 2, rows: 4, scale: 1.12, lines: 5 },
+  10: { cols: 2, rows: 5, scale: 1.05, lines: 4 },
+  12: { cols: 3, rows: 4, scale: 0.95, lines: 5 },
+  16: { cols: 4, rows: 4, scale: 0.8, lines: 4 },
 };
 export const PER_PAGE_OPTIONS = Object.keys(LAYOUTS).map(Number);
 const DEFAULT_PER_PAGE = 8;
@@ -37,24 +38,89 @@ export const pagesOf = <T,>(items: T[], perPage: number): T[][] => {
   return pages;
 };
 
-function Slip({ order }: { order: QueuedOrder }) {
+/** One slip: a party's orders (or part of them, if they don't fit on one). */
+export interface SlipData {
+  key: string;
+  retailer: string;
+  location: string | null;
+  orders: QueuedOrder[];
+  /** 1-based part number and count when a party spans several slips. */
+  part: number;
+  parts: number;
+}
+
+const partyKey = (o: QueuedOrder) => o.retailer.trim().toLowerCase();
+
+/** Merge orders for the same Tally party into one slip, so fewer slips print.
+ *  A party with more lines than fit on a slip continues on the next one. */
+export const slipsOf = (orders: QueuedOrder[], linesPerSlip: number): SlipData[] => {
+  const groups = new Map<string, QueuedOrder[]>();
+  for (const o of orders) {
+    const k = partyKey(o);
+    const g = groups.get(k);
+    if (g) g.push(o);
+    else groups.set(k, [o]);
+  }
+  const slips: SlipData[] = [];
+  for (const [k, group] of groups) {
+    const chunks = pagesOf(group, linesPerSlip);
+    chunks.forEach((chunk, i) =>
+      slips.push({
+        key: `${k}-${i}`,
+        retailer: group[0].retailer,
+        location: group.find((o) => o.location)?.location ?? null,
+        orders: chunk,
+        part: i + 1,
+        parts: chunks.length,
+      }),
+    );
+  }
+  return slips;
+};
+
+const unit = (o: QueuedOrder) =>
+  o.type === "folder" ? (o.qty === 1 ? "folder" : "folders") : o.qty === 1 ? "box" : "boxes";
+
+function Slip({ slip }: { slip: SlipData }) {
+  const dates = slip.orders.map((o) => o.ordered_on).filter((d): d is string => !!d).sort();
   return (
     <div className="slip" data-testid="slip">
       <div className="slip-head">
-        <span>#{order.id}</span>
-        <span>{order.ordered_on ? `Ordered ${dayjs(order.ordered_on).format("DD MMM")}` : "Dispatch slip"}</span>
+        <span>
+          {slip.orders.map((o) => `#${o.id}`).join(", ")}
+          {slip.parts > 1 && ` · ${slip.part}/${slip.parts}`}
+        </span>
+        <span>{dates.length ? `Ordered ${dayjs(dates[0]).format("DD MMM")}` : "Dispatch slip"}</span>
       </div>
       <div className="slip-body">
         <div>
-          <div className="slip-retailer">{order.retailer}</div>
-          {order.location && <div className="slip-location">{order.location}</div>}
+          <div className="slip-retailer">{slip.retailer}</div>
+          {slip.location && <div className="slip-location">{slip.location}</div>}
         </div>
-        <div className="slip-catalog">{order.catalog_name}</div>
-        <div className="slip-qty">
-          <strong>{order.qty}</strong>
-          <span>{order.type === "folder" ? (order.qty === 1 ? "folder" : "folders") : order.qty === 1 ? "box" : "boxes"}</span>
-        </div>
-        {order.notes && <div className="slip-notes">{order.notes}</div>}
+        {slip.orders.length === 1 ? (
+          <>
+            <div className="slip-catalog">{slip.orders[0].catalog_name}</div>
+            <div className="slip-qty">
+              <strong>{slip.orders[0].qty}</strong>
+              <span>{unit(slip.orders[0])}</span>
+            </div>
+            {slip.orders[0].notes && <div className="slip-notes">{slip.orders[0].notes}</div>}
+          </>
+        ) : (
+          <ul className="slip-lines">
+            {slip.orders.map((o) => (
+              <li key={o.id}>
+                <span className="slip-line-catalog">
+                  {o.catalog_name}
+                  {o.notes && <span className="slip-line-notes"> — {o.notes}</span>}
+                </span>
+                <span className="slip-line-qty">
+                  <strong>{o.qty}</strong> {unit(o)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       <div className="slip-sign">
         <span>Packed by</span>
@@ -65,15 +131,24 @@ function Slip({ order }: { order: QueuedOrder }) {
 }
 
 /** The slips laid out on A4 sheets; empty cells keep their cut lines. */
-export function SlipSheets({ orders, perPage }: { orders: QueuedOrder[]; perPage: number }) {
-  const { cols, rows, scale } = LAYOUTS[perPage];
+export function SlipSheets({
+  orders,
+  perPage,
+  firstSheetOnly = false,
+}: {
+  orders: QueuedOrder[];
+  perPage: number;
+  firstSheetOnly?: boolean;
+}) {
+  const { cols, rows, scale, lines } = LAYOUTS[perPage];
   const style = { "--slip-cols": cols, "--slip-rows": rows, "--slip-scale": scale } as React.CSSProperties;
+  const sheets = pagesOf(slipsOf(orders, lines), perPage);
   return (
     <>
-      {pagesOf(orders, perPage).map((page, i) => (
+      {(firstSheetOnly ? sheets.slice(0, 1) : sheets).map((page, i) => (
         <div className="slip-page" style={style} key={i}>
-          {page.map((o) => (
-            <Slip key={o.id} order={o} />
+          {page.map((s) => (
+            <Slip key={s.key} slip={s} />
           ))}
           {Array.from({ length: perPage - page.length }, (_, j) => (
             <div className="slip slip-empty" key={`empty-${j}`} />
@@ -99,7 +174,8 @@ export default function PrintSlipsDialog({
   // After the print dialog closes we can't know if it printed, so ask.
   const [askPrinted, setAskPrinted] = useState(false);
   const markPrinted = useMarkSlipsPrinted();
-  const sheets = Math.ceil(orders.length / perPage);
+  const slipCount = slipsOf(orders, LAYOUTS[perPage].lines).length;
+  const sheets = Math.ceil(slipCount / perPage);
 
   useEffect(() => {
     try {
@@ -189,12 +265,13 @@ export default function PrintSlipsDialog({
                 options={PER_PAGE_OPTIONS.map((n) => ({ value: n, label: String(n) }))}
               />
               <Text type="secondary">
-                {orders.length} {orders.length === 1 ? "slip" : "slips"} on {sheets}{" "}
-                {sheets === 1 ? "sheet" : "sheets"} · cut along the dashed lines
+                {slipCount} {slipCount === 1 ? "slip" : "slips"} on {sheets} {sheets === 1 ? "sheet" : "sheets"}
+                {slipCount !== orders.length && ` (${orders.length} orders, same party on one slip)`} · cut along the
+                dashed lines
               </Text>
             </Space>
             <div className="slip-preview" style={{ "--preview-scale": 0.42 } as React.CSSProperties}>
-              <SlipSheets orders={orders.slice(0, perPage)} perPage={perPage} />
+              <SlipSheets orders={orders} perPage={perPage} firstSheetOnly />
             </div>
           </>
         )}

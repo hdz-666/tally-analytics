@@ -34,7 +34,7 @@ const matches = (q: string, ...fields: (string | null)[]) =>
   !q || fields.some((f) => f?.toLowerCase().includes(q));
 
 export default function Purchases() {
-  const { dateRange, setDateRange, category, setCategory, groups, filters } = usePeriodFilters();
+  const { dateRange, setDateRange, categories: picked, setCategories, groups, filters } = usePeriodFilters();
   const [search, setSearch] = useState("");
 
   const { data: byGroup = [], isLoading: groupsLoading } = usePurchasesByGroup(filters);
@@ -150,8 +150,8 @@ export default function Purchases() {
         extra={
           <PeriodFilterBar
             groups={groups}
-            category={category}
-            onCategory={setCategory}
+            categories={picked}
+            onCategories={setCategories}
             dateRange={dateRange}
             onDateRange={setDateRange}
           />

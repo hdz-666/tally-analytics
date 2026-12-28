@@ -234,7 +234,7 @@ function CostPricesCard({
               <>
                 {target === "category" && (
                   <Form.Item name="stock_group" label="Category" rules={[{ required: true, message: "Pick a category" }]}>
-                    <TreeSelect treeDataSimpleMode showSearch treeData={groupTreeData(groups)} treeNodeFilterProp="title" />
+                    <TreeSelect treeDataSimpleMode showSearch treeData={groupTreeData(groups)} treeNodeFilterProp="title" virtual={false} />
                   </Form.Item>
                 )}
                 {target === "item" && (
@@ -360,7 +360,7 @@ function DirectCostsCard({ groups }: { groups: StockGroup[] }) {
           <InputNumber min={0} style={{ width: "100%" }} />
         </Form.Item>
         <Form.Item name="stock_group" label="Category" extra="Leave empty to apply to every product">
-          <TreeSelect allowClear treeDataSimpleMode showSearch treeData={groupTreeData(groups)} treeNodeFilterProp="title" />
+          <TreeSelect allowClear treeDataSimpleMode showSearch treeData={groupTreeData(groups)} treeNodeFilterProp="title" virtual={false} />
         </Form.Item>
         <Form.Item name="notes" label="Notes">
           <Input maxLength={512} />

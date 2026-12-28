@@ -34,7 +34,7 @@ vi.mock("@/viewmodels/useOrderBook", () => ({
 }));
 
 import OrderBook from "@/views/pages/OrderBook";
-import { pagesOf, SlipSheets } from "@/views/components/orderBook/DispatchSlips";
+import { pagesOf, SlipSheets, slipsOf } from "@/views/components/orderBook/DispatchSlips";
 
 window.matchMedia ??= ((query: string) => ({
   matches: false,
@@ -196,5 +196,31 @@ describe("slip sheets", () => {
     expect(pages[1].querySelectorAll(".slip-empty").length).toBe(6);
     expect((pages[0] as HTMLElement).style.getPropertyValue("--slip-cols")).toBe("2");
     expect((pages[0] as HTMLElement).style.getPropertyValue("--slip-rows")).toBe("4");
+  });
+
+  it("merges orders for the same party onto one slip", () => {
+    const orders = [
+      queued({ id: 1, retailer: "Ply Planet", catalog_name: "Zurich" }),
+      queued({ id: 2, retailer: "Jaina Foam" }),
+      queued({ id: 3, retailer: " ply planet ", catalog_name: "Trend 4", type: "box", qty: 1 }),
+    ];
+    const slips = slipsOf(orders, 5);
+    expect(slips.map((s) => s.orders.map((o) => o.id))).toEqual([[1, 3], [2]]);
+
+    const { container } = render(<SlipSheets orders={orders} perPage={8} />);
+    const rendered = container.querySelectorAll("[data-testid=slip]");
+    expect(rendered.length).toBe(2);
+    expect(within(rendered[0] as HTMLElement).getByText("#1, #3")).toBeTruthy();
+    expect(within(rendered[0] as HTMLElement).getByText("Zurich")).toBeTruthy();
+    expect(within(rendered[0] as HTMLElement).getByText("Trend 4")).toBeTruthy();
+  });
+
+  it("continues a party on another slip when its lines don't fit", () => {
+    const orders = Array.from({ length: 7 }, (_, i) => queued({ id: i + 1, retailer: "Ply Planet" }));
+    const slips = slipsOf(orders, 5);
+    expect(slips.map((s) => [s.orders.length, s.part, s.parts])).toEqual([
+      [5, 1, 2],
+      [2, 2, 2],
+    ]);
   });
 });

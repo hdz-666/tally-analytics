@@ -2,25 +2,22 @@ import { useMemo, useState } from "react";
 import type { Dayjs } from "dayjs";
 import { useStockGroups } from "@/viewmodels/useStock";
 import { currentFiscalYear } from "@/lib/fiscalYear";
-import { getDescendantGroups } from "@/lib/stockGroups";
+import { scopeOf } from "@/lib/stockGroups";
 
 export interface PeriodFilters {
   from_date?: string;
   to_date?: string;
-  /** The chosen category and all of its sub-groups. */
+  /** The chosen categories and all of their sub-groups. */
   stock_group?: string[];
 }
 
-/** Month range (current FY by default) + optional category, as API params. */
+/** Month range (current FY by default) + optional categories, as API params. */
 export function usePeriodFilters() {
   const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(currentFiscalYear);
-  const [category, setCategory] = useState<string | undefined>();
+  const [categories, setCategories] = useState<string[]>([]);
   const { data: groups = [] } = useStockGroups();
 
-  const descendants = useMemo(
-    () => (category ? getDescendantGroups(groups, category) : null),
-    [groups, category],
-  );
+  const descendants = useMemo(() => scopeOf(groups, categories), [groups, categories]);
 
   const filters = useMemo<PeriodFilters>(
     () => ({
@@ -33,5 +30,5 @@ export function usePeriodFilters() {
     [dateRange, descendants],
   );
 
-  return { dateRange, setDateRange, category, setCategory, groups, filters };
+  return { dateRange, setDateRange, categories, setCategories, groups, filters };
 }
