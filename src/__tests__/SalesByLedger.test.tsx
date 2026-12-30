@@ -12,7 +12,8 @@ const { data, calls } = vi.hoisted(() => ({
 }));
 
 vi.mock("echarts-for-react", () => ({ default: () => null }));
-vi.mock("@/viewmodels/useStock", () => ({ useStockGroups: () => ({ data: [] }) }));
+vi.mock("@/viewmodels/useStock", () => ({
+  useAltUnits: () => ({ data: [] }), useStockGroups: () => ({ data: [] }) }));
 vi.mock("@/viewmodels/useSales", () => ({
   useLedgerSales: (filters: unknown) => {
     calls.ledgerFilters.push(filters);

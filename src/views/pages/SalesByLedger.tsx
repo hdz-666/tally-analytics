@@ -27,6 +27,8 @@ import { scopeOf } from "@/lib/stockGroups";
 import type { LedgerFilters, LedgerInvoiceLine, LedgerSales } from "@/models/sales";
 import SalesTrendChart from "@/views/components/charts/SalesTrendChart";
 import CategorySelect from "@/views/components/filters/CategorySelect";
+import QtyModeSwitch from "@/views/components/filters/QtyModeSwitch";
+import { useQtyMode, type QtyView } from "@/viewmodels/useQtyMode";
 
 const { Text } = Typography;
 
@@ -69,16 +71,19 @@ function LedgerDetail({
   ledger,
   filters,
   groups,
+  qv,
 }: {
   ledger: LedgerSales;
   filters: LedgerFilters;
   groups: Set<string> | null;
+  qv: QtyView;
 }) {
   const { data: lines = [], isLoading } = useLedgerInvoices(ledger.party_name, filters);
   const { data: groupSales = [] } = useSalesByGroup({
     from_date: filters.from_date,
     to_date: filters.to_date,
     party: ledger.party_name,
+    qty_unit: filters.qty_unit,
   });
   const invoices = useMemo(() => toInvoices(lines), [lines]);
   const trend = groups ? groupSales.filter((g) => groups.has(g.stock_group)) : groupSales;
@@ -89,7 +94,7 @@ function LedgerDetail({
     { title: "Voucher No.", dataIndex: "voucher_number", render: (v: string | null) => v ?? "—" },
     { title: "Type", dataIndex: "voucher_type" },
     { title: "Items", key: "items", align: "right", render: (_, i) => i.lines.length },
-    { title: "Qty", dataIndex: "qty", align: "right", render: qtyFmt },
+    { title: `Qty (${qv.unit})`, dataIndex: "qty", align: "right", render: qtyFmt },
     ...(showAmounts
       ? [{ title: "Amount", dataIndex: "amount", align: "right" as const, render: (v: number) => inr(v) }]
       : []),
@@ -98,7 +103,7 @@ function LedgerDetail({
   const lineColumns: TableProps<LedgerInvoiceLine>["columns"] = [
     { title: "Item", dataIndex: "item" },
     { title: "Group", dataIndex: "stock_group", render: (g: string | null) => g ?? "—" },
-    { title: "Qty", dataIndex: "qty", align: "right", render: qtyFmt },
+    { title: `Qty (${qv.unit})`, dataIndex: "qty", align: "right", render: qtyFmt },
     ...(showAmounts
       ? [{ title: "Amount", dataIndex: "amount", align: "right" as const, render: (v: number) => inr(v) }]
       : []),
@@ -109,7 +114,7 @@ function LedgerDetail({
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         {[
           { title: "Sales", value: inr(ledger.sold_amount) },
-          { title: "Quantity", value: qtyFmt(ledger.sold_qty) },
+          { title: `Quantity (${qv.unit})`, value: qtyFmt(ledger.sold_qty) },
           { title: "Invoices", value: ledger.invoice_count },
           { title: "Last Sale", value: fmtDate(ledger.last_sale) },
         ].map((k) => (
@@ -121,8 +126,12 @@ function LedgerDetail({
         ))}
       </Row>
 
-      <Card size="small" title="Monthly sales by group" style={{ marginBottom: 16 }}>
-        <SalesTrendChart data={trend} />
+      <Card
+        size="small"
+        title={`Monthly ${qv.isValue ? "sales" : `quantity (${qv.unit})`} by group`}
+        style={{ marginBottom: 16 }}
+      >
+        <SalesTrendChart data={trend} view={qv} />
       </Card>
 
       <Card size="small" title={`Invoices (${invoices.length})`}>
@@ -160,6 +169,7 @@ export default function SalesByLedger() {
   const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(currentFiscalYear);
 
   const { data: groups = [] } = useStockGroups();
+  const qv = useQtyMode();
   const descendants = useMemo(() => scopeOf(groups, selectedGroups), [groups, selectedGroups]);
 
   const filters = useMemo<LedgerFilters>(
@@ -169,8 +179,9 @@ export default function SalesByLedger() {
         to_date: dateRange[1].endOf("month").format("YYYY-MM-DD"),
       }),
       ...(descendants && { stock_group: [...descendants] }),
+      ...(qv.qtyUnit && { qty_unit: qv.qtyUnit }),
     }),
-    [dateRange, descendants],
+    [dateRange, descendants, qv.qtyUnit],
   );
 
   const { data: ledgers = [], isLoading } = useLedgerSales(filters);
@@ -209,11 +220,18 @@ export default function SalesByLedger() {
       title: "Sales",
       dataIndex: "sold_amount",
       align: "right",
-      defaultSortOrder: "descend",
+      defaultSortOrder: qv.isValue ? "descend" : undefined,
       sorter: (a, b) => a.sold_amount - b.sold_amount,
       render: inr,
     },
-    { title: "Qty", dataIndex: "sold_qty", align: "right", sorter: (a, b) => a.sold_qty - b.sold_qty, render: qtyFmt },
+    {
+      title: `Qty (${qv.unit})`,
+      dataIndex: "sold_qty",
+      align: "right",
+      defaultSortOrder: qv.isValue ? undefined : "descend",
+      sorter: (a, b) => a.sold_qty - b.sold_qty,
+      render: qtyFmt,
+    },
     {
       title: "Invoices",
       dataIndex: "invoice_count",
@@ -240,6 +258,7 @@ export default function SalesByLedger() {
         }
         extra={
           <Space wrap>
+            <QtyModeSwitch view={qv} />
             <CategorySelect groups={groups} value={selectedGroups} onChange={setSelectedGroups} />
             <DatePicker.RangePicker
               picker="month"
@@ -267,7 +286,7 @@ export default function SalesByLedger() {
           {[
             { title: "Ledgers", value: matching.length },
             { title: "Total Sales", value: inr(total.amount) },
-            { title: "Quantity", value: qtyFmt(total.qty) },
+            { title: `Quantity (${qv.unit})`, value: qtyFmt(total.qty) },
             { title: "Invoices", value: total.invoices },
           ].map((k) => (
             <Col key={k.title} xs={12} md={6}>
@@ -298,7 +317,7 @@ export default function SalesByLedger() {
         destroyOnHidden
       >
         {selectedLedger ? (
-          <LedgerDetail ledger={selectedLedger} filters={filters} groups={descendants} />
+          <LedgerDetail ledger={selectedLedger} filters={filters} groups={descendants} qv={qv} />
         ) : (
           !isLoading && <Empty description="No sales for this ledger in the selected period" />
         )}

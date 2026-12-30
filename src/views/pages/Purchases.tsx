@@ -1,6 +1,6 @@
 import { sizeablePagination } from "@/lib/pagination";
 import { useMemo, useState } from "react";
-import { Card, Col, Empty, Input, Row, Statistic, Table, Tabs, Typography } from "antd";
+import { Card, Col, Empty, Input, Row, Space, Statistic, Table, Tabs, Typography } from "antd";
 import type { TableProps } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
@@ -15,6 +15,8 @@ import type { ItemPurchases, SupplierPurchases } from "@/models/purchases";
 import type { GroupSales } from "@/models/sales";
 import SalesTrendChart from "@/views/components/charts/SalesTrendChart";
 import PeriodFilterBar from "@/views/components/filters/PeriodFilterBar";
+import QtyModeSwitch from "@/views/components/filters/QtyModeSwitch";
+import { useQtyMode } from "@/viewmodels/useQtyMode";
 
 const { Text } = Typography;
 
@@ -34,8 +36,15 @@ const matches = (q: string, ...fields: (string | null)[]) =>
   !q || fields.some((f) => f?.toLowerCase().includes(q));
 
 export default function Purchases() {
-  const { dateRange, setDateRange, categories: picked, setCategories, groups, filters } = usePeriodFilters();
+  const { dateRange, setDateRange, categories: picked, setCategories, groups, filters: period } =
+    usePeriodFilters();
   const [search, setSearch] = useState("");
+  const qv = useQtyMode();
+  const filters = useMemo(
+    () => ({ ...period, ...(qv.qtyUnit && { qty_unit: qv.qtyUnit }) }),
+    [period, qv.qtyUnit],
+  );
+  const dflt = (forValue: boolean) => (qv.isValue === forValue ? ("descend" as const) : undefined);
 
   const { data: byGroup = [], isLoading: groupsLoading } = usePurchasesByGroup(filters);
   const { data: suppliers = [], isLoading: suppliersLoading } = usePurchaseSuppliers(filters);
@@ -70,10 +79,13 @@ export default function Purchases() {
       row.purchased_amount += g.purchased_amount;
       map.set(g.stock_group, row);
     }
+    // Share of value, or of quantity when showing quantities.
+    const whole = qv.isValue ? total : totalQty;
+    const of = (r: CategoryRow) => qv.pick(r.purchased_amount, r.purchased_qty);
     return [...map.values()]
-      .map((r) => ({ ...r, share: total ? (r.purchased_amount / total) * 100 : 0 }))
-      .sort((a, b) => b.purchased_amount - a.purchased_amount);
-  }, [byGroup, total]);
+      .map((r) => ({ ...r, share: whole ? (of(r) / whole) * 100 : 0 }))
+      .sort((a, b) => of(b) - of(a));
+  }, [byGroup, total, totalQty, qv]);
 
   const q = search.trim().toLowerCase();
 
@@ -88,12 +100,12 @@ export default function Purchases() {
       title: "Purchases",
       dataIndex: "purchased_amount",
       align: "right",
-      defaultSortOrder: "descend",
+      defaultSortOrder: dflt(true),
       sorter: (a, b) => a.purchased_amount - b.purchased_amount,
       render: inr,
     },
-    { title: "Qty", dataIndex: "purchased_qty", align: "right", render: qtyFmt,
-      sorter: (a, b) => a.purchased_qty - b.purchased_qty },
+    { title: `Qty (${qv.unit})`, dataIndex: "purchased_qty", align: "right", render: qtyFmt,
+      defaultSortOrder: dflt(false), sorter: (a, b) => a.purchased_qty - b.purchased_qty },
     { title: "Invoices", dataIndex: "invoice_count", align: "right",
       sorter: (a, b) => a.invoice_count - b.invoice_count },
     { title: "Items", dataIndex: "item_count", align: "right",
@@ -109,13 +121,13 @@ export default function Purchases() {
       title: "Purchases",
       dataIndex: "purchased_amount",
       align: "right",
-      defaultSortOrder: "descend",
+      defaultSortOrder: dflt(true),
       sorter: (a, b) => a.purchased_amount - b.purchased_amount,
       render: inr,
     },
-    { title: "Qty", dataIndex: "purchased_qty", align: "right", render: qtyFmt,
-      sorter: (a, b) => a.purchased_qty - b.purchased_qty },
-    { title: "Avg Rate", dataIndex: "avg_rate", align: "right", render: rateFmt,
+    { title: `Qty (${qv.unit})`, dataIndex: "purchased_qty", align: "right", render: qtyFmt,
+      defaultSortOrder: dflt(false), sorter: (a, b) => a.purchased_qty - b.purchased_qty },
+    { title: `Avg Rate (₹/${qv.unit})`, dataIndex: "avg_rate", align: "right", render: rateFmt,
       sorter: (a, b) => (a.avg_rate ?? 0) - (b.avg_rate ?? 0) },
     { title: "Invoices", dataIndex: "invoice_count", align: "right" },
     { title: "Last Purchase", dataIndex: "last_purchase", render: fmtDate,
@@ -125,8 +137,9 @@ export default function Purchases() {
   const categoryColumns: TableProps<CategoryRow>["columns"] = [
     { title: "Category", dataIndex: "stock_group" },
     { title: "Purchases", dataIndex: "purchased_amount", align: "right", render: inr,
-      sorter: (a, b) => a.purchased_amount - b.purchased_amount, defaultSortOrder: "descend" },
-    { title: "Qty", dataIndex: "purchased_qty", align: "right", render: qtyFmt },
+      sorter: (a, b) => a.purchased_amount - b.purchased_amount, defaultSortOrder: dflt(true) },
+    { title: `Qty (${qv.unit})`, dataIndex: "purchased_qty", align: "right", render: qtyFmt,
+      sorter: (a, b) => a.purchased_qty - b.purchased_qty, defaultSortOrder: dflt(false) },
     { title: "Share", dataIndex: "share", align: "right", render: (v: number) => `${v.toFixed(1)}%` },
   ];
 
@@ -148,6 +161,8 @@ export default function Purchases() {
       <Card
         title="Purchases"
         extra={
+          <Space wrap>
+          <QtyModeSwitch view={qv} />
           <PeriodFilterBar
             groups={groups}
             categories={picked}
@@ -155,12 +170,13 @@ export default function Purchases() {
             dateRange={dateRange}
             onDateRange={setDateRange}
           />
+          </Space>
         }
       >
         <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
           {[
             { title: "Purchases (before tax)", value: inr(total) },
-            { title: "Quantity", value: qtyFmt(totalQty) },
+            { title: `Quantity (${qv.unit})`, value: qtyFmt(totalQty) },
             { title: "Suppliers", value: suppliers.length },
             { title: "Invoices", value: invoices },
           ].map((k) => (
@@ -172,8 +188,12 @@ export default function Purchases() {
           ))}
         </Row>
 
-        <Card size="small" title="Monthly purchases by category" style={{ marginBottom: 16 }}>
-          {chartData.length ? <SalesTrendChart data={chartData} /> : empty}
+        <Card
+          size="small"
+          title={`Monthly purchases by category${qv.isValue ? "" : ` (${qv.unit})`}`}
+          style={{ marginBottom: 16 }}
+        >
+          {chartData.length ? <SalesTrendChart data={chartData} view={qv} /> : empty}
         </Card>
 
         <Tabs

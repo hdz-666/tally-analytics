@@ -55,12 +55,19 @@ export function groupColumns(
     .sort(byName);
 }
 
-/** Rolls each party's leaf-group sales up into the visible columns. */
+/** Rolls each party's leaf-group sales up into the visible columns.
+ *  measure "qty" adds up net quantities instead of rupees; rate differences
+ *  have no quantity, so they're left out then. */
 export function buildFolderAnalysis(
   data: FolderAnalysis,
   groups: StockGroup[],
   categories?: string | string[],
+  measure: "value" | "qty" = "value",
 ): FolderAnalysisView {
+  const byQty = measure === "qty";
+  const net = (s: FolderAnalysis["sales"][number]) => (byQty ? s.net_qty : s.net_sales);
+  // Below this a cell is rounding noise: half a rupee, or a hundredth of a unit.
+  const noise = byQty ? 0.005 : 0.5;
   const picked = asList(categories);
   const category = picked.length > 0;
   const parentOf = new Map(groups.map((g) => [g.name, g.parent ?? null]));
@@ -116,11 +123,11 @@ export function buildFolderAnalysis(
     if (col === null) continue;
     if (!columnSet.has(col) && col !== UNCATEGORISED) extraColumns.add(col);
     const r = row(s.party_name);
-    r.byGroup[col] = (r.byGroup[col] ?? 0) + s.net_sales;
-    r.total += s.net_sales;
+    r.byGroup[col] = (r.byGroup[col] ?? 0) + net(s);
+    r.total += net(s);
   }
 
-  const showRateDiff = !category;
+  const showRateDiff = !category && !byQty;
   if (showRateDiff) {
     for (const d of data.rate_diffs) {
       const r = row(d.party_name);
@@ -157,7 +164,7 @@ export function buildFolderAnalysis(
     (r) =>
       r.folders ||
       r.boxes ||
-      Object.values(r.byGroup).some((v) => Math.abs(v) >= 0.5) ||
+      Object.values(r.byGroup).some((v) => Math.abs(v) >= noise) ||
       r.rateDiff,
   );
   for (const r of out) r.catalogs.sort((a, b) => a.localeCompare(b));

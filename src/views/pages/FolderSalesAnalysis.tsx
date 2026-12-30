@@ -22,15 +22,17 @@ import { categoryLabel } from "@/lib/stockGroups";
 import { inr } from "@/lib/format";
 import { exportFolderAnalysisXls } from "@/utils/exportXls";
 import PeriodFilterBar from "@/views/components/filters/PeriodFilterBar";
+import QtyModeSwitch from "@/views/components/filters/QtyModeSwitch";
+import { useQtyMode } from "@/viewmodels/useQtyMode";
 import { fmtDate, KpiRow } from "@/views/components/orderBook/shared";
 import DealerLinks from "@/views/components/folderAnalysis/DealerLinks";
 
 const { Text } = Typography;
 
-/** ₹ amount, −₹ for net returns, a dash for nothing. */
-const signedInr = (v: number) => (v < 0 ? `−${inr(-v)}` : inr(v));
-const money = (v: number | undefined) =>
-  v && Math.abs(v) >= 0.5 ? signedInr(v) : <Text type="secondary">—</Text>;
+/** ₹ amount (or quantity), − for net returns, a dash for nothing. */
+const signed = (f: (v: number) => string) => (v: number) => (v < 0 ? `−${f(-v)}` : f(v));
+const cell = (f: (v: number) => string, noise: number) => (v: number | undefined) =>
+  v && Math.abs(v) >= noise ? signed(f)(v) : <Text type="secondary">—</Text>;
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 
@@ -40,21 +42,28 @@ export default function FolderSalesAnalysis() {
   const picked = categories.length ? categoryLabel(categories) : null;
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("parties");
+  const qv = useQtyMode();
+  const signedInr = signed(qv.fmt);
+  const money = cell(qv.fmt, qv.isValue ? 0.5 : 0.005);
 
   // Sales follow the dates; folders are all-time. Categories are rolled up
   // here, so picking one needs no new request.
   const params = useMemo(
-    () => ({ from_date: filters.from_date, to_date: filters.to_date }),
-    [filters],
+    () => ({
+      from_date: filters.from_date,
+      to_date: filters.to_date,
+      ...(qv.qtyUnit && { qty_unit: qv.qtyUnit }),
+    }),
+    [filters, qv.qtyUnit],
   );
   const { data, isLoading } = useFolderAnalysis(params);
 
   const view = useMemo(
     () =>
       data
-        ? buildFolderAnalysis(data, groups, categories)
-        : { columns: [], rows: [], showRateDiff: !categories.length },
-    [data, groups, categories],
+        ? buildFolderAnalysis(data, groups, categories, qv.isValue ? "value" : "qty")
+        : { columns: [], rows: [], showRateDiff: !categories.length && qv.isValue },
+    [data, groups, categories, qv.isValue],
   );
 
   const q = search.trim().toLowerCase();
@@ -117,7 +126,7 @@ export default function FolderSalesAnalysis() {
             align: "right" as const,
             sorter: (a: PartyRow, b: PartyRow) => a.rateDiff - b.rateDiff,
             render: (_: unknown, r: PartyRow) =>
-              r.rateDiff ? `−${inr(r.rateDiff)}` : money(0),
+              r.rateDiff ? `−${inr(r.rateDiff)}` : cell(inr, 0.5)(0),
           },
         ]
       : []),
@@ -182,6 +191,8 @@ export default function FolderSalesAnalysis() {
       <Card
         title="Folder Sales Analysis"
         extra={
+          <Space wrap>
+          <QtyModeSwitch view={qv} />
           <PeriodFilterBar
             groups={groups}
             categories={categories}
@@ -189,12 +200,13 @@ export default function FolderSalesAnalysis() {
             dateRange={dateRange}
             onDateRange={setDateRange}
           />
+          </Space>
         }
       >
         <KpiRow
           items={[
             { title: "Parties", value: rows.length },
-            { title: "Net sales", value: inr(totalNet) },
+            { title: qv.isValue ? "Net sales" : `Net qty (${qv.unit})`, value: signedInr(totalNet) },
             { title: "Folders sent (all time)", value: totalFolders },
             { title: "Boxes sent (all time)", value: totalBoxes },
           ]}
@@ -232,7 +244,10 @@ export default function FolderSalesAnalysis() {
                       onClick={() =>
                         exportFolderAnalysisXls(
                           { ...view, rows },
-                          [picked ?? "all", periodLabel].join(" "),
+                          [picked ?? "all", qv.isValue ? "" : qv.unit, periodLabel]
+                            .filter(Boolean)
+                            .join(" "),
+                          qv.isValue ? undefined : qv.unit,
                         )
                       }
                     >
@@ -243,7 +258,11 @@ export default function FolderSalesAnalysis() {
                     type="secondary"
                     style={{ display: "block", marginBottom: 12 }}
                   >
-                    Net sales = sales − returns (credit notes), before GST,{" "}
+                    {qv.isValue
+                      ? "Net sales = sales − returns (credit notes), before GST, "
+                      : `Net quantity = sold − returned, in ${qv.unit}${
+                          qv.mode === "alt" ? " (only items sold in " + qv.unit + ")" : ""
+                        }, `}
                     {periodLabel}.{" "}
                     {categories.length
                       ? `${

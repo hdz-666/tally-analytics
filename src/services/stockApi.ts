@@ -1,5 +1,5 @@
 import api from "./api";
-import type { StockItem, StockGroup, StockSummary } from "@/models/stock";
+import type { AltUnit, StockItem, StockGroup, StockSummary } from "@/models/stock";
 
 export const stockApi = {
   getItems: (group?: string) =>
@@ -7,6 +7,9 @@ export const stockApi = {
 
   getGroups: () =>
     api.get<StockGroup[]>("/stock/groups").then((r) => r.data),
+
+  getAltUnits: () =>
+    api.get<AltUnit[]>("/stock/units").then((r) => r.data),
 
   getSummary: () =>
     api.get<StockSummary>("/stock/summary").then((r) => r.data),

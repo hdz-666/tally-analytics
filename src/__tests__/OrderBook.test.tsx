@@ -12,7 +12,8 @@ const { auth, records, clients, mutation } = vi.hoisted(() => ({
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => auth }));
 // jsdom has no canvas; chart options are covered in charts.test.tsx.
 vi.mock("echarts-for-react", () => ({ default: () => null }));
-vi.mock("@/viewmodels/useStock", () => ({ useStockGroups: () => ({ data: [] }) }));
+vi.mock("@/viewmodels/useStock", () => ({
+  useAltUnits: () => ({ data: [] }), useStockGroups: () => ({ data: [] }) }));
 vi.mock("@/viewmodels/useOrderBook", () => ({
   useRecords: () => ({ data: records.current, isLoading: false }),
   useCatalogs: () => ({ data: [] }),

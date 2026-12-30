@@ -28,6 +28,8 @@ const sale = (
   sales,
   returns,
   net_sales: sales - returns,
+  // One unit per ₹100, so quantity tests have simple numbers.
+  net_qty: (sales - returns) / 100,
 });
 
 const DATA: FolderAnalysis = {
@@ -141,6 +143,15 @@ describe("buildFolderAnalysis", () => {
     expect(view.rows[2].byGroup).toEqual({ [UNCATEGORISED]: 300 });
   });
 
+  it("adds up net quantities instead of rupees, without rate differences", () => {
+    const view = buildFolderAnalysis(DATA, GROUPS, [], "qty");
+    expect(view.showRateDiff).toBe(false);
+    const ply = view.rows.find((r) => r.party_name === "Ply Planet")!;
+    expect(ply.byGroup).toEqual({ GLOIRIO: 14, HARDWARE: 2 });
+    expect(ply.rateDiff).toBe(0);
+    expect(ply.total).toBe(16);
+  });
+
   it("counts folders only for linked (exact or confirmed) retailer names", () => {
     const ply = buildFolderAnalysis(DATA, GROUPS).rows.find(
       (r) => r.party_name === "Ply Planet",
@@ -210,6 +221,7 @@ const { spies, state } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/viewmodels/useStock", () => ({
+  useAltUnits: () => ({ data: [] }),
   useStockGroups: () => ({ data: GROUPS }),
 }));
 vi.mock("@/viewmodels/useFolderAnalysis", () => ({

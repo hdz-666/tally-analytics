@@ -21,7 +21,7 @@ export const useAreaClients = (
 
 export const useClientItems = (
   partyName: string | undefined,
-  params?: { from_date?: string; to_date?: string },
+  params?: { from_date?: string; to_date?: string; qty_unit?: string },
   enabled = true,
 ) =>
   useQuery({

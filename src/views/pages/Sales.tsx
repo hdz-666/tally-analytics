@@ -8,13 +8,12 @@ import type { Dayjs } from "dayjs";
 import ReactECharts from "echarts-for-react";
 import { useSalesByGroup, useMonthlySales } from "@/viewmodels/useSales";
 import { currentFiscalYear, rangePresets } from "@/lib/fiscalYear";
-import { inr, inrAxis } from "@/lib/format";
 import { useStockGroups } from "@/viewmodels/useStock";
+import { useQtyMode } from "@/viewmodels/useQtyMode";
+import QtyModeSwitch from "@/views/components/filters/QtyModeSwitch";
 import { categoryLabel, scopeOf } from "@/lib/stockGroups";
 import SalesTrendChart from "@/views/components/charts/SalesTrendChart";
 import CategorySelect from "@/views/components/filters/CategorySelect";
-
-const fmt = inr;
 
 export default function Sales() {
   const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(currentFiscalYear);
@@ -22,14 +21,20 @@ export default function Sales() {
   const navigate = useNavigate();
 
   const { data: groups = [] } = useStockGroups();
+  const qv = useQtyMode();
+  const { pick } = qv;
+  const fmt = qv.fmt;
 
-  const dateParams = useMemo(() => {
-    if (!dateRange) return undefined;
-    return {
-      from_date: dateRange[0].startOf("month").format("YYYY-MM-DD"),
-      to_date: dateRange[1].endOf("month").format("YYYY-MM-DD"),
-    };
-  }, [dateRange]);
+  const dateParams = useMemo(
+    () => ({
+      ...(dateRange && {
+        from_date: dateRange[0].startOf("month").format("YYYY-MM-DD"),
+        to_date: dateRange[1].endOf("month").format("YYYY-MM-DD"),
+      }),
+      qty_unit: qv.qtyUnit,
+    }),
+    [dateRange, qv.qtyUnit],
+  );
 
   const { data: groupSales = [] } = useSalesByGroup(dateParams);
   const { data: allMonthly = [] } = useMonthlySales(dateParams);
@@ -64,12 +69,13 @@ export default function Sales() {
     let totalQty = 0;
     for (const row of filteredMonthly) {
       const m = dayjs(row.month).format("YYYY-MM");
-      byMonth.set(m, (byMonth.get(m) ?? 0) + row.sold_amount);
-      byItem.set(row.item, (byItem.get(row.item) ?? 0) + row.sold_amount);
-      totalAmount += row.sold_amount;
+      const v = pick(row.sold_amount, row.sold_qty);
+      byMonth.set(m, (byMonth.get(m) ?? 0) + v);
+      byItem.set(row.item, (byItem.get(row.item) ?? 0) + v);
+      totalAmount += v;
       totalQty += row.sold_qty;
     }
-    const overallAmount = allMonthly.reduce((sum, r) => sum + r.sold_amount, 0);
+    const overallAmount = allMonthly.reduce((sum, r) => sum + pick(r.sold_amount, r.sold_qty), 0);
 
     const months = [...byMonth.keys()].sort();
     const lastKey = months[months.length - 1];
@@ -98,19 +104,19 @@ export default function Sales() {
         : null,
       activeItems: byItem.size,
     };
-  }, [filteredMonthly, allMonthly]);
+  }, [filteredMonthly, allMonthly, pick]);
 
   // Top 30 items by total sales — used for both the trend chart and the bar chart
   const top30 = useMemo(() => {
     const totals = new Map<string, number>();
     for (const row of filteredMonthly) {
-      totals.set(row.item, (totals.get(row.item) ?? 0) + row.sold_amount);
+      totals.set(row.item, (totals.get(row.item) ?? 0) + pick(row.sold_amount, row.sold_qty));
     }
     return [...totals.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 30)
       .map(([item, total_amount]) => ({ item, total_amount }));
-  }, [filteredMonthly]);
+  }, [filteredMonthly, pick]);
 
   const topTrendItems = useMemo(() => top30.map((r) => r.item), [top30]);
 
@@ -139,8 +145,9 @@ export default function Sales() {
       },
       yAxis: {
         type: "value",
+        name: qv.isValue ? undefined : qv.unit,
         axisLabel: {
-          formatter: inrAxis,
+          formatter: qv.axis,
         },
       },
       dataZoom: [
@@ -155,11 +162,11 @@ export default function Sales() {
           const row = filteredMonthly.find(
             (d) => d.item === item && dayjs(d.month).format("YYYY-MM") === m
           );
-          return row ? row.sold_amount : 0;
+          return row ? pick(row.sold_amount, row.sold_qty) : 0;
         }),
       })),
     }),
-    [trendMonths, topTrendItems, filteredMonthly]
+    [trendMonths, topTrendItems, filteredMonthly, pick, fmt, qv.axis, qv.isValue, qv.unit]
   );
 
   const topMoverOption = useMemo(
@@ -177,8 +184,9 @@ export default function Sales() {
       },
       yAxis: {
         type: "value",
+        name: qv.isValue ? undefined : qv.unit,
         axisLabel: {
-          formatter: inrAxis,
+          formatter: qv.axis,
         },
       },
       dataZoom: [
@@ -199,11 +207,12 @@ export default function Sales() {
         },
       ],
     }),
-    [top30]
+    [top30, fmt, qv.axis, qv.isValue, qv.unit]
   );
 
   const filters = (
     <Space wrap>
+      <QtyModeSwitch view={qv} />
       <CategorySelect groups={groups} value={selectedGroups} onChange={setSelectedGroups} />
       <DatePicker.RangePicker
         picker="month"
@@ -230,7 +239,9 @@ export default function Sales() {
           <Card>
             <Statistic
               title={
-                selectedGroups.length ? `Total Sales — ${categoryLabel(selectedGroups)}` : "Total Sales"
+                `${qv.isValue ? "Total Sales" : `Quantity Sold (${qv.unit})`}${
+                  selectedGroups.length ? ` — ${categoryLabel(selectedGroups)}` : ""
+                }`
               }
               value={fmt(kpis.totalAmount)}
             />
@@ -238,18 +249,18 @@ export default function Sales() {
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Card>
-            <Statistic title="Quantity Sold" value={kpis.totalQty} precision={0} />
+            <Statistic title={`Quantity Sold (${qv.unit})`} value={kpis.totalQty} precision={0} />
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Card>
-            <Statistic title="Avg Monthly Sales" value={fmt(Math.round(kpis.avgMonthly))} />
+            <Statistic title={qv.isValue ? "Avg Monthly Sales" : "Avg Monthly Quantity"} value={fmt(Math.round(kpis.avgMonthly))} />
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title="Share of All Sales"
+              title={qv.isValue ? "Share of All Sales" : "Share of All Quantity"}
               value={kpis.sharePct}
               precision={1}
               suffix="%"
@@ -326,18 +337,18 @@ export default function Sales() {
       <Row gutter={[16, 16]}>
         <Col span={24}>
           <Card title="Sales Trend by Group" extra={filters}>
-            <SalesTrendChart data={filteredGroupSales} />
+            <SalesTrendChart data={filteredGroupSales} view={qv} />
           </Card>
         </Col>
 
         <Col span={24}>
-          <Card title="Monthly Sales Trend — Top 30 Items" extra={filters}>
+          <Card title={`Monthly ${qv.isValue ? "Sales" : "Quantity"} Trend — Top 30 Items`} extra={filters}>
             <ReactECharts option={trendOption} notMerge style={{ height: 400 }} />
           </Card>
         </Col>
 
         <Col span={24}>
-          <Card title="Top 30 Moving Items (by Value)" extra={filters}>
+          <Card title={`Top 30 Moving Items (by ${qv.isValue ? "Value" : `Qty, ${qv.unit}`})`} extra={filters}>
             <ReactECharts option={topMoverOption} notMerge style={{ height: 360 }} />
           </Card>
         </Col>

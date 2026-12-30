@@ -15,7 +15,8 @@ const { auth, data, spies, mutation } = vi.hoisted(() => ({
 
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => auth }));
 vi.mock("echarts-for-react", () => ({ default: () => null }));
-vi.mock("@/viewmodels/useStock", () => ({ useStockGroups: () => ({ data: [] }) }));
+vi.mock("@/viewmodels/useStock", () => ({
+  useAltUnits: () => ({ data: [] }), useStockGroups: () => ({ data: [] }) }));
 vi.mock("@/viewmodels/useOrderBook", () => ({
   useRecords: () => ({ data: data.records, isLoading: false }),
   useCatalogs: () => ({

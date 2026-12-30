@@ -18,7 +18,8 @@ const items: ItemPurchases[] = [
 ];
 
 vi.mock("echarts-for-react", () => ({ default: () => null }));
-vi.mock("@/viewmodels/useStock", () => ({ useStockGroups: () => ({ data: [] }) }));
+vi.mock("@/viewmodels/useStock", () => ({
+  useAltUnits: () => ({ data: [] }), useStockGroups: () => ({ data: [] }) }));
 vi.mock("@/viewmodels/usePurchases", () => ({
   usePurchasesByGroup: (f: unknown) => {
     calls.filters.push(f);
