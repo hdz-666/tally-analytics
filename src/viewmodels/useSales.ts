@@ -3,7 +3,7 @@ import { salesApi } from "@/services/salesApi";
 import type { LedgerFilters } from "@/models/sales";
 
 export const useMonthlySales = (
-  params?: { item?: string; from_date?: string; to_date?: string; party?: string },
+  params?: { item?: string; from_date?: string; to_date?: string; party?: string; qty_unit?: string },
   enabled = true,
 ) =>
   useQuery({
@@ -13,7 +13,7 @@ export const useMonthlySales = (
   });
 
 export const useSalesByGroup = (
-  params?: { from_date?: string; to_date?: string; party?: string },
+  params?: { from_date?: string; to_date?: string; party?: string; qty_unit?: string },
 ) =>
   useQuery({
     queryKey: ["sales", "by-group", params],
@@ -22,7 +22,7 @@ export const useSalesByGroup = (
 
 export const useTopMovers = (
   limit = 20,
-  params?: { from_date?: string; to_date?: string; stock_group?: string },
+  params?: { from_date?: string; to_date?: string; stock_group?: string; qty_unit?: string },
 ) =>
   useQuery({
     queryKey: ["sales", "top-movers", limit, params],

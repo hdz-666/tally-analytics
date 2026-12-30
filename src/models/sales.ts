@@ -46,4 +46,6 @@ export interface LedgerFilters {
   from_date?: string;
   to_date?: string;
   stock_group?: string[];
+  /** Alternate unit (KG, Mtr…): only its items, quantities converted. */
+  qty_unit?: string;
 }

@@ -17,3 +17,9 @@ export interface StockSummary {
   low_stock_count: number;
   out_of_stock_count: number;
 }
+
+/** An alternate unit (KG, Mtr…) some items also have, with how many. */
+export interface AltUnit {
+  uom: string;
+  items: number;
+}

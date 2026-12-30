@@ -4,7 +4,7 @@ import { Card, Row, Col, DatePicker, Select, Space, Table, Typography, Tag } fro
 import type { ColumnsType } from "antd/es/table";
 import type { Dayjs } from "dayjs";
 import { currentFiscalYear, rangePresets } from "@/lib/fiscalYear";
-import { inr, inrAxis } from "@/lib/format";
+import { inr } from "@/lib/format";
 import ReactECharts from "echarts-for-react";
 import { MapContainer, TileLayer, CircleMarker, Tooltip as LeafletTooltip, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
@@ -18,6 +18,8 @@ import {
 import { useStockItems, useStockGroups } from "@/viewmodels/useStock";
 import { scopeOf } from "@/lib/stockGroups";
 import CategorySelect from "@/views/components/filters/CategorySelect";
+import QtyModeSwitch from "@/views/components/filters/QtyModeSwitch";
+import { useQtyMode, type QtyView } from "@/viewmodels/useQtyMode";
 import type {
   AreaSales as AreaSalesRow,
   AreaClient,
@@ -25,8 +27,6 @@ import type {
   PincodeSales,
 } from "@/models/salesArea";
 import type { AreaSalesFilters } from "@/services/salesAreaApi";
-
-const fmt = inr;
 
 const qtyFmt = (v: number) => new Intl.NumberFormat("en-IN").format(v);
 
@@ -53,10 +53,35 @@ interface MapPoint {
   area: string;
   lat: number;
   lon: number;
-  sold_amount: number;
+  /** Sales value, or quantity, by the page's switch. */
+  value: number;
   client_count: number;
   confidence: AreaSalesRow["resolution_level"];
   kind: "pincode" | "residual";
+}
+
+/** Qty and value columns; the one the switch shows is sorted first. */
+function measureColumns<T extends { sold_qty: number; sold_amount: number }>(
+  qv: QtyView,
+): ColumnsType<T> {
+  return [
+    {
+      title: `Qty Sold (${qv.unit})`,
+      dataIndex: "sold_qty",
+      align: "right",
+      render: qtyFmt,
+      sorter: (a, b) => a.sold_qty - b.sold_qty,
+      defaultSortOrder: qv.isValue ? undefined : "descend",
+    },
+    {
+      title: "Sales Value",
+      dataIndex: "sold_amount",
+      align: "right",
+      render: inr,
+      sorter: (a, b) => a.sold_amount - b.sold_amount,
+      defaultSortOrder: qv.isValue ? "descend" : undefined,
+    },
+  ];
 }
 
 // Recenters/zooms the map when the sales team picks a specific city — a plain
@@ -70,21 +95,21 @@ function FlyToArea({ target }: { target: AreaSalesRow | undefined }) {
   return null;
 }
 
-function ClientItemsTable({ partyName, dateParams }: { partyName: string; dateParams: FilterParams }) {
+function ClientItemsTable({
+  partyName,
+  dateParams,
+  qv,
+}: {
+  partyName: string;
+  dateParams: FilterParams;
+  qv: QtyView;
+}) {
   const { data = [], isLoading } = useClientItems(partyName, dateParams);
 
   const columns: ColumnsType<ClientItem> = [
     { title: "Product", dataIndex: "item" },
     { title: "Category", dataIndex: "stock_group", render: (v: string | null) => v ?? "—" },
-    { title: "Qty Sold", dataIndex: "sold_qty", align: "right", render: qtyFmt },
-    {
-      title: "Sales Value",
-      dataIndex: "sold_amount",
-      align: "right",
-      render: fmt,
-      sorter: (a, b) => a.sold_amount - b.sold_amount,
-      defaultSortOrder: "descend",
-    },
+    ...measureColumns<ClientItem>(qv),
   ];
 
   return (
@@ -99,21 +124,21 @@ function ClientItemsTable({ partyName, dateParams }: { partyName: string; datePa
   );
 }
 
-function AreaClientsTable({ area, dateParams }: { area: string; dateParams: FilterParams }) {
+function AreaClientsTable({
+  area,
+  dateParams,
+  qv,
+}: {
+  area: string;
+  dateParams: FilterParams;
+  qv: QtyView;
+}) {
   const { data = [], isLoading } = useAreaClients(area, dateParams);
 
   const columns: ColumnsType<AreaClient> = [
     { title: "Client", dataIndex: "party_name" },
     { title: "Products", dataIndex: "item_count", align: "right" },
-    { title: "Qty Sold", dataIndex: "sold_qty", align: "right", render: qtyFmt },
-    {
-      title: "Sales Value",
-      dataIndex: "sold_amount",
-      align: "right",
-      render: fmt,
-      sorter: (a, b) => a.sold_amount - b.sold_amount,
-      defaultSortOrder: "descend",
-    },
+    ...measureColumns<AreaClient>(qv),
   ];
 
   return (
@@ -126,7 +151,7 @@ function AreaClientsTable({ area, dateParams }: { area: string; dateParams: Filt
       columns={columns}
       expandable={{
         expandedRowRender: (client) => (
-          <ClientItemsTable partyName={client.party_name} dateParams={dateParams} />
+          <ClientItemsTable partyName={client.party_name} dateParams={dateParams} qv={qv} />
         ),
       }}
     />
@@ -138,25 +163,25 @@ function AreaClientsTable({ area, dateParams }: { area: string; dateParams: Filt
 // resolved only at town/state level have no pincode rows at all, in which
 // case this falls straight back to the client list instead of showing an
 // empty table.
-function AreaPincodesTable({ area, dateParams }: { area: string; dateParams: FilterParams }) {
+function AreaPincodesTable({
+  area,
+  dateParams,
+  qv,
+}: {
+  area: string;
+  dateParams: FilterParams;
+  qv: QtyView;
+}) {
   const { data = [], isLoading } = useAreaPincodes(area, dateParams);
 
   if (!isLoading && data.length === 0) {
-    return <AreaClientsTable area={area} dateParams={dateParams} />;
+    return <AreaClientsTable area={area} dateParams={dateParams} qv={qv} />;
   }
 
   const columns: ColumnsType<PincodeSales> = [
     { title: "Pincode", dataIndex: "pincode" },
     { title: "Clients", dataIndex: "client_count", align: "right" },
-    { title: "Qty Sold", dataIndex: "sold_qty", align: "right", render: qtyFmt },
-    {
-      title: "Sales Value",
-      dataIndex: "sold_amount",
-      align: "right",
-      render: fmt,
-      sorter: (a, b) => a.sold_amount - b.sold_amount,
-      defaultSortOrder: "descend",
-    },
+    ...measureColumns<PincodeSales>(qv),
   ];
 
   return (
@@ -172,6 +197,7 @@ function AreaPincodesTable({ area, dateParams }: { area: string; dateParams: Fil
           <AreaClientsTable
             area={area}
             dateParams={{ ...dateParams, pincode: pin.pincode }}
+            qv={qv}
           />
         ),
       }}
@@ -188,6 +214,8 @@ export default function AreaSales() {
 
   const { data: stockItems = [] } = useStockItems();
   const { data: stockGroups = [] } = useStockGroups();
+  const qv = useQtyMode();
+  const { pick } = qv;
 
   // A selected category rolls up all its descendant sub-categories too (e.g.
   // picking "Plywood" also includes every sub-grade under it) — same pattern
@@ -209,8 +237,9 @@ export default function AreaSales() {
       item: selectedItem,
       stock_group: descendantGroups ? [...descendantGroups] : undefined,
       pincode: selectedPincode,
+      qty_unit: qv.qtyUnit,
     } as FilterParams;
-  }, [dateRange, selectedItem, descendantGroups, selectedPincode]);
+  }, [dateRange, selectedItem, descendantGroups, selectedPincode, qv.qtyUnit]);
 
   const { data: areas = [], isLoading } = useSalesByArea(dateParams);
 
@@ -225,23 +254,23 @@ export default function AreaSales() {
   const pincodeOptions = useMemo(
     () =>
       [...pincodes]
-        .sort((a, b) => b.sold_amount - a.sold_amount)
+        .sort((a, b) => pick(b.sold_amount, b.sold_qty) - pick(a.sold_amount, a.sold_qty))
         .map((p) => ({
           value: p.pincode,
           label: `${p.pincode} — ${p.area}${p.state ? `, ${p.state}` : ""}`,
         })),
-    [pincodes],
+    [pincodes, pick],
   );
 
   const areaOptions = useMemo(
     () =>
       [...areas]
-        .sort((a, b) => b.sold_amount - a.sold_amount)
+        .sort((a, b) => pick(b.sold_amount, b.sold_qty) - pick(a.sold_amount, a.sold_qty))
         .map((a) => ({
           value: a.area,
           label: `${a.area}${a.state ? ` (${a.state})` : ""} — ${a.client_count} client${a.client_count === 1 ? "" : "s"}`,
         })),
-    [areas],
+    [areas, pick],
   );
 
   // The area/city picker is a client-side narrow on top of whatever the
@@ -282,7 +311,7 @@ export default function AreaSales() {
         area: a.area,
         lat: a.lat,
         lon: a.lon,
-        sold_amount: a.sold_amount,
+        value: pick(a.sold_amount, a.sold_qty),
         client_count: a.client_count,
         confidence: a.resolution_level,
         kind: "pincode",
@@ -295,7 +324,7 @@ export default function AreaSales() {
 
     const pincodeTotalByArea = new Map<string, number>();
     for (const p of scopedPincodes) {
-      pincodeTotalByArea.set(p.area, (pincodeTotalByArea.get(p.area) ?? 0) + p.sold_amount);
+      pincodeTotalByArea.set(p.area, (pincodeTotalByArea.get(p.area) ?? 0) + pick(p.sold_amount, p.sold_qty));
     }
 
     const pincodePoints: MapPoint[] = scopedPincodes.map((p) => ({
@@ -304,7 +333,7 @@ export default function AreaSales() {
       area: p.area,
       lat: p.lat,
       lon: p.lon,
-      sold_amount: p.sold_amount,
+      value: pick(p.sold_amount, p.sold_qty),
       client_count: p.client_count,
       confidence: "pincode",
       kind: "pincode",
@@ -312,8 +341,9 @@ export default function AreaSales() {
 
     const residualPoints: MapPoint[] = filteredAreas.flatMap((a) => {
       const pinTotal = pincodeTotalByArea.get(a.area) ?? 0;
-      const residual = a.sold_amount - pinTotal;
-      if (residual <= 1) return [];
+      const residual = pick(a.sold_amount, a.sold_qty) - pinTotal;
+      // Tiny leftovers are rounding, not sales: ₹1, or a hundredth of a unit.
+      if (residual <= (qv.isValue ? 1 : 0.01)) return [];
       return [
         {
           key: `residual:${a.area}`,
@@ -321,7 +351,7 @@ export default function AreaSales() {
           area: a.area,
           lat: a.lat,
           lon: a.lon,
-          sold_amount: residual,
+          value: residual,
           client_count: a.client_count,
           confidence: pinTotal > 0 ? ("town" as const) : a.resolution_level,
           kind: "residual" as const,
@@ -330,21 +360,24 @@ export default function AreaSales() {
     });
 
     return [...pincodePoints, ...residualPoints];
-  }, [pincodes, filteredAreas, selectedArea, selectedPincode]);
+  }, [pincodes, filteredAreas, selectedArea, selectedPincode, pick, qv.isValue]);
 
   // Marker size/color scale is anchored to the full (unfiltered) point set so
   // a selected city/pincode's dot doesn't jump to "maximum" just because
   // it's alone on screen.
   const maxAmount = useMemo(
-    () => mapPoints.reduce((max, p) => Math.max(max, p.sold_amount), 1),
+    () => mapPoints.reduce((max, p) => Math.max(max, p.value), 0) || 1,
     [mapPoints],
   );
 
   const markerRadius = (amount: number) => 6 + 26 * Math.sqrt(amount / maxAmount);
 
   const top20 = useMemo(
-    () => [...filteredAreas].sort((a, b) => b.sold_amount - a.sold_amount).slice(0, 20),
-    [filteredAreas],
+    () =>
+      [...filteredAreas]
+        .sort((a, b) => pick(b.sold_amount, b.sold_qty) - pick(a.sold_amount, a.sold_qty))
+        .slice(0, 20),
+    [filteredAreas, pick],
   );
 
   const histogramOption = useMemo(
@@ -352,7 +385,7 @@ export default function AreaSales() {
       tooltip: {
         trigger: "axis",
         formatter: (params: any[]) =>
-          `${params[0].axisValue}<br/>${params[0].marker}${fmt(params[0].value)}`,
+          `${params[0].axisValue}<br/>${params[0].marker}${qv.fmt(params[0].value)}`,
       },
       grid: { left: 60, right: 20, top: 20, bottom: 100 },
       xAxis: {
@@ -362,20 +395,21 @@ export default function AreaSales() {
       },
       yAxis: {
         type: "value",
+        name: qv.isValue ? undefined : qv.unit,
         axisLabel: {
-          formatter: inrAxis,
+          formatter: qv.axis,
         },
       },
       series: [
         {
           type: "bar",
-          data: top20.map((a) => a.sold_amount),
+          data: top20.map((a) => pick(a.sold_amount, a.sold_qty)),
           itemStyle: { color: BRAND },
-          label: { show: true, position: "top", formatter: (p: any) => fmt(p.value), fontSize: 10 },
+          label: { show: true, position: "top", formatter: (p: any) => qv.fmt(p.value), fontSize: 10 },
         },
       ],
     }),
-    [top20],
+    [top20, pick, qv],
   );
 
   const columns: ColumnsType<AreaSalesRow> = [
@@ -395,19 +429,12 @@ export default function AreaSales() {
       onFilter: (value, record) => record.resolution_level === value,
     },
     { title: "Clients", dataIndex: "client_count", align: "right" },
-    { title: "Qty Sold", dataIndex: "sold_qty", align: "right", render: qtyFmt },
-    {
-      title: "Sales Value",
-      dataIndex: "sold_amount",
-      align: "right",
-      render: fmt,
-      sorter: (a, b) => a.sold_amount - b.sold_amount,
-      defaultSortOrder: "descend",
-    },
+    ...measureColumns<AreaSalesRow>(qv),
   ];
 
   const filters = (
     <Space wrap>
+      <QtyModeSwitch view={qv} />
       <Select
         allowClear
         showSearch
@@ -458,7 +485,8 @@ export default function AreaSales() {
         <Col span={24}>
           <Card title="Sales by Area" extra={filters}>
             <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
-              Each dot is one pincode, sized and colored by its sales value —
+              Each dot is one pincode, sized and colored by its{" "}
+              {qv.isValue ? "sales value" : `quantity sold (${qv.unit})`} —
               a city with several dots close together means sales spread
               across multiple localities there. A dashed "other addresses"
               dot picks up whatever sales in that city aren't tied to a
@@ -480,10 +508,10 @@ export default function AreaSales() {
                 <CircleMarker
                   key={p.key}
                   center={[p.lat, p.lon]}
-                  radius={markerRadius(p.sold_amount)}
+                  radius={markerRadius(p.value)}
                   pathOptions={{
-                    color: brandShade(p.sold_amount / maxAmount),
-                    fillColor: brandShade(p.sold_amount / maxAmount),
+                    color: brandShade(p.value / maxAmount),
+                    fillColor: brandShade(p.value / maxAmount),
                     fillOpacity: RESOLUTION_OPACITY[p.confidence],
                     opacity: RESOLUTION_OPACITY[p.confidence],
                     dashArray: p.kind === "residual" ? "4 3" : undefined,
@@ -492,7 +520,7 @@ export default function AreaSales() {
                   <LeafletTooltip>
                     <strong>{p.label}</strong>
                     <br />
-                    {fmt(p.sold_amount)} · {p.client_count} client{p.client_count === 1 ? "" : "s"}
+                    {qv.fmt(p.value)} · {p.client_count} client{p.client_count === 1 ? "" : "s"}
                     <br />
                     {RESOLUTION_LABEL[p.confidence]}
                   </LeafletTooltip>
@@ -503,7 +531,12 @@ export default function AreaSales() {
         </Col>
 
         <Col span={24}>
-          <Card title={selectedArea ? `${selectedArea} — Sales Value` : "Top 20 Areas by Sales Value"}>
+          <Card
+            title={(() => {
+              const by = qv.isValue ? "Sales Value" : `Qty Sold (${qv.unit})`;
+              return selectedArea ? `${selectedArea} — ${by}` : `Top 20 Areas by ${by}`;
+            })()}
+          >
             <ReactECharts option={histogramOption} notMerge style={{ height: 360 }} />
           </Card>
         </Col>
@@ -517,7 +550,7 @@ export default function AreaSales() {
               columns={columns}
               expandable={{
                 expandedRowRender: (area) => (
-                  <AreaPincodesTable area={area.area} dateParams={dateParams} />
+                  <AreaPincodesTable area={area.area} dateParams={dateParams} qv={qv} />
                 ),
               }}
             />

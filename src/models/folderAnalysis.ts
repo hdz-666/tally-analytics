@@ -9,6 +9,8 @@ export interface PartyGroupSales {
   sales: number;
   returns: number;
   net_sales: number;
+  /** Net quantity: main unit, or the requested qty_unit. */
+  net_qty: number;
 }
 
 /** Credit notes with no items (rate differences); deducted from the total. */
@@ -65,6 +67,8 @@ export interface FolderAnalysis {
 export interface FolderAnalysisFilters {
   from_date?: string;
   to_date?: string;
+  /** Alternate unit (KG, Mtr…): only its items, quantities converted. */
+  qty_unit?: string;
 }
 
 export interface DealerDecision {

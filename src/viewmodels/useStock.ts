@@ -21,3 +21,11 @@ export const useStockSummary = () =>
     queryKey: ["stock", "summary"],
     queryFn: stockApi.getSummary,
   });
+
+/** Alternate units for the quantity switch. They change only with Tally's item master. */
+export const useAltUnits = () =>
+  useQuery({
+    queryKey: ["stock", "units"],
+    queryFn: () => stockApi.getAltUnits(),
+    staleTime: 60 * 60 * 1000,
+  });

@@ -14,10 +14,11 @@ export const salesApi = {
     from_date?: string;
     to_date?: string;
     party?: string;
+    qty_unit?: string;
   }) =>
     api.get<MonthlySales[]>("/sales/monthly", { params }).then((r) => r.data),
 
-  getSalesByGroup: (params?: { from_date?: string; to_date?: string; party?: string }) =>
+  getSalesByGroup: (params?: { from_date?: string; to_date?: string; party?: string; qty_unit?: string }) =>
     api.get<GroupSales[]>("/sales/by-group", { params }).then((r) => r.data),
 
   getLedgerSales: (params?: LedgerFilters) =>
@@ -30,7 +31,7 @@ export const salesApi = {
 
   getTopMovers: (
     limit = 20,
-    params?: { from_date?: string; to_date?: string; stock_group?: string },
+    params?: { from_date?: string; to_date?: string; stock_group?: string; qty_unit?: string },
   ) =>
     api
       .get<TopMover[]>("/sales/top-movers", { params: { limit, ...params } })

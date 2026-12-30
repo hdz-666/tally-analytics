@@ -7,6 +7,8 @@ export interface AreaSalesFilters {
   item?: string;
   stock_group?: string[];
   pincode?: string;
+  /** Alternate unit (KG, Mtr…): only its items, quantities converted. */
+  qty_unit?: string;
 }
 
 export const salesAreaApi = {
@@ -20,7 +22,7 @@ export const salesAreaApi = {
 
   getClientItems: (
     partyName: string,
-    params?: { from_date?: string; to_date?: string },
+    params?: { from_date?: string; to_date?: string; qty_unit?: string },
   ) =>
     api
       .get<ClientItem[]>(`/sales/clients/${encodeURIComponent(partyName)}/items`, { params })

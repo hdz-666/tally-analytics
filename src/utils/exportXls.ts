@@ -40,11 +40,14 @@ export function exportReorderAlertsXls(
 export function exportFolderAnalysisXls(
   view: { columns: string[]; rows: PartyRow[]; showRateDiff: boolean },
   label: string,
+  /** Set when the sheet holds quantities in this unit rather than rupees. */
+  unit?: string,
 ) {
   const round = (v: number) => Math.round(v * 100) / 100;
+  const totalHeader = unit ? `Total net qty (${unit})` : "Total net sales";
   const rows = view.rows.map((r) => ({
     Party: r.party_name,
-    "Total net sales": round(r.total),
+    [totalHeader]: round(r.total),
     ...Object.fromEntries(
       view.columns.map((c) => [c, round(r.byGroup[c] ?? 0)]),
     ),
