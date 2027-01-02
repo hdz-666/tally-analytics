@@ -27,14 +27,14 @@ export const useClients = () =>
 // mutation refreshes the whole order book.
 const useOrderBookMutation = <TVars, TData>(
   mutationFn: (vars: TVars) => Promise<TData>,
-  success: string,
+  success: string | ((data: TData) => string),
   failure: string,
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
     onSuccess: (data) => {
-      message.success(success);
+      message.success(typeof success === "string" ? success : success(data));
       // Stock warnings don't block a save, but they must be seen.
       for (const w of (data as Partial<RecordSaveResult>)?.warnings ?? []) {
         message.warning({ content: w, duration: 8 });
@@ -66,11 +66,11 @@ export const useDeleteCatalog = () =>
     "Could not delete catalog.",
   );
 
-export const useCreateRecord = () =>
+export const useCreateRecords = () =>
   useOrderBookMutation(
-    (body: RecordInput) => orderBookApi.createRecord(body),
-    "Record added",
-    "Could not add record.",
+    (records: RecordInput[]) => orderBookApi.createRecords(records),
+    ({ created }) => (created === 1 ? "Record added" : `${created} records added`),
+    "Could not add records.",
   );
 
 export const useUpdateRecord = () =>

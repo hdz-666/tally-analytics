@@ -21,7 +21,7 @@ vi.mock("@/viewmodels/useOrderBook", () => ({
   useCreateCatalog: mutation,
   useUpdateCatalog: mutation,
   useDeleteCatalog: mutation,
-  useCreateRecord: mutation,
+  useCreateRecords: mutation,
   useUpdateRecord: mutation,
   useSetPresence: mutation,
   useDeleteRecord: mutation,

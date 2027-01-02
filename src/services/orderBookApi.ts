@@ -8,6 +8,7 @@ import type {
   Presence,
   RecordInput,
   RecordSaveResult,
+  RecordsSaveResult,
 } from "@/models/orderBook";
 
 export const orderBookApi = {
@@ -25,8 +26,9 @@ export const orderBookApi = {
   getRecords: () =>
     api.get<OrderBookRecord[]>("/order-book/records").then((r) => r.data),
 
-  createRecord: (body: RecordInput) =>
-    api.post<RecordSaveResult>("/order-book/records", body).then((r) => r.data),
+  /** All or none are saved. */
+  createRecords: (records: RecordInput[]) =>
+    api.post<RecordsSaveResult>("/order-book/records/bulk", { records }).then((r) => r.data),
 
   updateRecord: (id: number, body: RecordInput) =>
     api.put<RecordSaveResult>(`/order-book/records/${id}`, body).then((r) => r.data),

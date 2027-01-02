@@ -76,6 +76,11 @@ export interface RecordSaveResult {
   warnings: string[];
 }
 
+export interface RecordsSaveResult {
+  created: number;
+  warnings: string[];
+}
+
 export interface Client {
   name: string;
   /** City from Area Sales geocoding, used to pre-fill a record. */
