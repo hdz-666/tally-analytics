@@ -9,7 +9,7 @@ const { auth, data, spies, mutation } = vi.hoisted(() => ({
   spies: {
     dispatch: vi.fn(),
     markPrinted: vi.fn(),
-    createRecord: vi.fn().mockResolvedValue({ warnings: [] }),
+    createRecords: vi.fn().mockResolvedValue({ warnings: [] }),
   },
 }));
 
@@ -26,7 +26,7 @@ vi.mock("@/viewmodels/useOrderBook", () => ({
   useCreateCatalog: mutation(),
   useUpdateCatalog: mutation(),
   useDeleteCatalog: mutation(),
-  useCreateRecord: () => ({ mutate: spies.createRecord, mutateAsync: spies.createRecord, isPending: false }),
+  useCreateRecords: () => ({ mutateAsync: spies.createRecords, isPending: false }),
   useUpdateRecord: mutation(),
   useSetPresence: mutation(),
   useDeleteRecord: mutation(),
@@ -175,14 +175,53 @@ describe("Dispatch queue", () => {
     fireEvent.click(await screen.findByText("Zurich Season 8", { selector: ".ant-select-item-option-content span" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
 
-    await waitFor(() => expect(spies.createRecord).toHaveBeenCalled());
-    expect(spies.createRecord.mock.calls[0][0]).toMatchObject({
+    await waitFor(() => expect(spies.createRecords).toHaveBeenCalled());
+    expect(spies.createRecords.mock.calls[0][0]).toMatchObject([{
       status: "queued",
       sent_on: null,
       ordered_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       retailer: "Ply Planet",
+      catalog_id: 1,
       returned_qty: 0,
+    }]);
+  });
+
+  it("adds several catalogs for one retailer in one go", async () => {
+    render(<OrderBook />);
+    fireEvent.click(screen.getByRole("button", { name: /Add Order/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Retailer" }), {
+      target: { value: "Ply Planet" },
     });
+    const addLine = within(dialog).getByRole("button", { name: /Add another catalog/ });
+    fireEvent.click(addLine);
+    fireEvent.click(addLine);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove catalog 2" }));
+
+    const pickers = within(dialog).getAllByRole("combobox", { name: "Catalog" });
+    expect(pickers).toHaveLength(2);
+    for (const [i, picker] of pickers.entries()) {
+      fireEvent.mouseDown(picker);
+      const options = await waitFor(() => {
+        const found = screen.getAllByText("Zurich Season 8", {
+          selector: ".ant-select-item-option-content span",
+        });
+        expect(found).toHaveLength(i + 1);
+        return found;
+      });
+      fireEvent.click(options[i]);
+    }
+    fireEvent.click(within(dialog).getAllByRole("radio", { name: "Box" })[1]);
+    fireEvent.change(within(dialog).getAllByRole("spinbutton", { name: "Qty" })[1], {
+      target: { value: "3" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add 2" }));
+
+    await waitFor(() => expect(spies.createRecords).toHaveBeenCalledOnce());
+    expect(spies.createRecords.mock.calls[0][0]).toMatchObject([
+      { retailer: "Ply Planet", status: "queued", catalog_id: 1, type: "folder", qty: 1 },
+      { retailer: "Ply Planet", status: "queued", catalog_id: 1, type: "box", qty: 3 },
+    ]);
   });
 });
 

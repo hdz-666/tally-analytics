@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import {
   AutoComplete,
+  Button,
   DatePicker,
   Form,
   Input,
@@ -10,12 +11,13 @@ import {
   Select,
   Space,
 } from "antd";
+import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import type { Dayjs } from "dayjs";
 import {
   useCatalogs,
   useClients,
-  useCreateRecord,
+  useCreateRecords,
   useUpdateRecord,
 } from "@/viewmodels/useOrderBook";
 import type {
@@ -28,14 +30,21 @@ import type {
 } from "@/models/orderBook";
 import { catalogLabel, PRESENCE, STATUS } from "./shared";
 
+/** One catalog in the order; each line is saved as its own record. */
+interface LineValues {
+  catalog_id: number;
+  type: CatalogType;
+  qty: number;
+}
+
+const MAX_LINES = 100; // the API's limit per save
+
 interface RecordFormValues {
   sent_on?: Dayjs | null;
   ordered_on?: Dayjs | null;
-  catalog_id: number;
+  lines: LineValues[];
   retailer: string;
   location?: string;
-  type: CatalogType;
-  qty: number;
   returned_qty?: number;
   status: RecordStatus;
   presence: Presence;
@@ -46,11 +55,9 @@ interface RecordFormValues {
 const toForm = (r: OrderBookRecord): RecordFormValues => ({
   sent_on: r.sent_on ? dayjs(r.sent_on) : null,
   ordered_on: r.ordered_on ? dayjs(r.ordered_on) : null,
-  catalog_id: r.catalog_id,
+  lines: [{ catalog_id: r.catalog_id, type: r.type, qty: r.qty }],
   retailer: r.retailer,
   location: r.location ?? undefined,
-  type: r.type,
-  qty: r.qty,
   returned_qty: r.returned_qty,
   status: r.status,
   presence: r.presence,
@@ -60,15 +67,15 @@ const toForm = (r: OrderBookRecord): RecordFormValues => ({
 
 const ymd = (d: Dayjs | null | undefined) => d?.format("YYYY-MM-DD") ?? null;
 
-const toInput = (v: RecordFormValues): RecordInput => ({
+const toInput = (v: RecordFormValues, line: LineValues): RecordInput => ({
   // An order still to dispatch has no sent date (and takes no stock yet).
   sent_on: v.status === "queued" ? null : ymd(v.sent_on),
   ordered_on: ymd(v.ordered_on),
-  catalog_id: v.catalog_id,
+  catalog_id: line.catalog_id,
   retailer: v.retailer.trim(),
   location: v.location?.trim() || null,
-  type: v.type,
-  qty: v.qty,
+  type: line.type,
+  qty: line.qty,
   returned_qty: v.status === "queued" ? 0 : (v.returned_qty ?? 0),
   status: v.status,
   presence: v.presence,
@@ -97,23 +104,28 @@ export default function RecordDialog({
   const [form] = Form.useForm<RecordFormValues>();
   const { data: catalogs = [] } = useCatalogs();
   const { data: clients = [] } = useClients();
-  const createRecord = useCreateRecord();
+  const createRecords = useCreateRecords();
   const updateRecord = useUpdateRecord();
-  const saving = createRecord.isPending || updateRecord.isPending;
+  const saving = createRecords.isPending || updateRecord.isPending;
 
   const locationOf = useMemo(
     () => new Map(clients.map((c) => [c.name, c.location])),
     [clients],
   );
-  const qty = Form.useWatch("qty", form);
+  const lines: Partial<LineValues>[] = Form.useWatch("lines", form) ?? [];
   const status: RecordStatus | undefined = Form.useWatch("status", form);
   const queued = (status ?? record?.status ?? defaultStatus) === "queued";
 
+  const catalogOptions = useMemo(
+    () => catalogs.map((c) => ({ value: c.id, label: catalogLabel(c), hint: stockHint(c) })),
+    [catalogs],
+  );
+
   const submit = async () => {
     const values = await form.validateFields();
-    const body = toInput(values);
-    if (record) await updateRecord.mutateAsync({ id: record.id, body });
-    else await createRecord.mutateAsync(body);
+    const bodies = values.lines.map((line) => toInput(values, line));
+    if (record) await updateRecord.mutateAsync({ id: record.id, body: bodies[0] });
+    else await createRecords.mutateAsync(bodies);
     onClose();
   };
 
@@ -127,7 +139,7 @@ export default function RecordDialog({
             : "Add Record"
       }
       open={open}
-      okText={record ? "Save" : "Add"}
+      okText={record ? "Save" : lines.length > 1 ? `Add ${lines.length}` : "Add"}
       confirmLoading={saving}
       onOk={submit}
       onCancel={onClose}
@@ -144,8 +156,7 @@ export default function RecordDialog({
             : {
                 sent_on: dayjs(),
                 ordered_on: dayjs(),
-                type: "folder",
-                qty: 1,
+                lines: [{ type: "folder", qty: 1 }],
                 status: defaultStatus,
                 presence: "unknown",
               }
@@ -177,35 +188,7 @@ export default function RecordDialog({
               </Form.Item>
             </>
           )}
-          <Form.Item name="type" label="Type" rules={[{ required: true }]}>
-            <Radio.Group optionType="button">
-              <Radio value="folder">Folder</Radio>
-              <Radio value="box">Box</Radio>
-            </Radio.Group>
-          </Form.Item>
-          <Form.Item name="qty" label="Qty" rules={[{ required: true }]}>
-            <InputNumber min={1} precision={0} style={{ width: 90 }} />
-          </Form.Item>
         </Space>
-
-        <Form.Item name="catalog_id" label="Catalog" rules={[{ required: true }]}>
-          <Select
-            showSearch
-            optionFilterProp="label"
-            placeholder="Catalog"
-            options={catalogs.map((c) => ({
-              value: c.id,
-              label: catalogLabel(c),
-              hint: stockHint(c),
-            }))}
-            optionRender={(o) => (
-              <Space style={{ justifyContent: "space-between", width: "100%" }}>
-                <span>{o.data.label}</span>
-                <span style={{ color: "#8c8c8c", fontSize: 12 }}>{o.data.hint}</span>
-              </Space>
-            )}
-          />
-        </Form.Item>
 
         <Space size={16} align="start" style={{ display: "flex" }} wrap>
           <Form.Item
@@ -232,6 +215,84 @@ export default function RecordDialog({
           </Form.Item>
         </Space>
 
+        <Form.List name="lines">
+          {(fields, { add, remove }) => (
+            <div style={{ marginBottom: 24 }}>
+              {fields.map(({ key, name }, i) => (
+                <div key={key} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                  <Form.Item
+                    name={[name, "catalog_id"]}
+                    label={i === 0 ? "Catalog" : undefined}
+                    rules={[{ required: true, message: "Pick a catalog" }]}
+                    style={{ flex: 1, minWidth: 0, marginBottom: 12 }}
+                  >
+                    <Select
+                      showSearch
+                      autoFocus={i > 0}
+                      aria-label="Catalog"
+                      optionFilterProp="label"
+                      placeholder="Catalog"
+                      options={catalogOptions}
+                      optionRender={(o) => (
+                        <Space style={{ justifyContent: "space-between", width: "100%" }}>
+                          <span>{o.data.label}</span>
+                          <span style={{ color: "#8c8c8c", fontSize: 12 }}>{o.data.hint}</span>
+                        </Space>
+                      )}
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    name={[name, "type"]}
+                    label={i === 0 ? "Type" : undefined}
+                    rules={[{ required: true }]}
+                    style={{ marginBottom: 12 }}
+                  >
+                    <Radio.Group optionType="button" style={{ whiteSpace: "nowrap" }}>
+                      <Radio value="folder">Folder</Radio>
+                      <Radio value="box">Box</Radio>
+                    </Radio.Group>
+                  </Form.Item>
+                  <Form.Item
+                    name={[name, "qty"]}
+                    label={i === 0 ? "Qty" : undefined}
+                    rules={[{ required: true, message: "Enter qty" }]}
+                    style={{ marginBottom: 12 }}
+                  >
+                    <InputNumber aria-label="Qty" min={1} precision={0} style={{ width: 72 }} />
+                  </Form.Item>
+                  {fields.length > 1 && (
+                    <Form.Item
+                      label={i === 0 ? " " : undefined}
+                      colon={false}
+                      style={{ marginBottom: 12 }}
+                    >
+                      <Button
+                        type="text"
+                        danger
+                        icon={<DeleteOutlined />}
+                        aria-label={`Remove catalog ${i + 1}`}
+                        onClick={() => remove(name)}
+                      />
+                    </Form.Item>
+                  )}
+                </div>
+              ))}
+              {!record && (
+                <Button
+                  type="dashed"
+                  block
+                  icon={<PlusOutlined />}
+                  disabled={fields.length >= MAX_LINES}
+                  // Orders tend to be all folders or all boxes: keep the last type.
+                  onClick={() => add({ type: lines[lines.length - 1]?.type ?? "folder", qty: 1 })}
+                >
+                  Add another catalog
+                </Button>
+              )}
+            </div>
+          )}
+        </Form.List>
+
         <Space size={16} align="start" wrap>
           <Form.Item name="status" label="Status">
             <Select
@@ -241,13 +302,16 @@ export default function RecordDialog({
           </Form.Item>
           {!queued && (
           <>
-          <Form.Item
-            name="returned_qty"
-            label="Returned"
-            tooltip="Copies the retailer sent back. They go back into catalog stock."
-          >
-            <InputNumber min={0} max={qty ?? undefined} precision={0} style={{ width: 90 }} />
-          </Form.Item>
+          {/* A single count can't be split over several catalogs. */}
+          {lines.length <= 1 && (
+            <Form.Item
+              name="returned_qty"
+              label="Returned"
+              tooltip="Copies the retailer sent back. They go back into catalog stock."
+            >
+              <InputNumber min={0} max={lines[0]?.qty ?? undefined} precision={0} style={{ width: 90 }} />
+            </Form.Item>
+          )}
           <Form.Item
             name="presence"
             label="Presence"
